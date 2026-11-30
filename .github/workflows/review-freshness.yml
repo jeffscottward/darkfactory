@@ -22,13 +22,13 @@ jobs:
     steps:
       # No actions/checkout: on a self-hosted runner a sparse checkout stays in the shared workspace and broke the
       # next CI checkout there (missing files; market-watch-bot PR #79, glen-ross-os PR #69). The checker is read
-      # from the PR head through the API into RUNNER_TEMP; the workspace is not touched.
+      # from the PR merge commit (GITHUB_SHA, the commit the workflow runs from) through the API into RUNNER_TEMP;
+      # the workspace is not touched.
       - name: Check the Agent review line
         env:
           GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           curl -fsSL --max-time 30 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw" \
             -o "$RUNNER_TEMP/fm_review.py" \
-            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/contents/.github/scripts/fm_review.py?ref=$HEAD_SHA"
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/contents/.github/scripts/fm_review.py?ref=$GITHUB_SHA"
           python3 "$RUNNER_TEMP/fm_review.py" check-body --github-event
