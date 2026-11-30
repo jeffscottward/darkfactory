@@ -1,0 +1,30 @@
+# Review freshness check (card safo-review-sha-ci-mr; flow.md step 6). Source: omp-discord-bot kit/ci/review-freshness.github.yml
+# The PR description must hold `Agent review: <full head SHA>` from a fresh-context review of the head (draft PRs pass).
+# Needs .github/scripts/fm_review.py (a copy of omp-discord-bot scripts/fm_review.py; its header names the source SHA).
+# No secrets: the pull_request event payload holds the body, head SHA and draft flag.
+# Editing the description starts a new run (type `edited`). Re-running an old run reuses its old payload, so it does
+# not see the edit.
+name: review-freshness
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review, converted_to_draft]
+# contents: read lets actions/checkout fetch the checker from a private repo; nothing else is granted.
+permissions:
+  contents: read
+# No cancel-in-progress: fm tools count a CANCELLED check as failed. A run takes seconds.
+jobs:
+  review-freshness:
+    name: review-freshness
+    # Bot PRs (Dependabot) are skipped: no agent reviews them before CI, and the bot rewrites the body.
+    if: github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check out the checker only
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts/fm_review.py
+          sparse-checkout-cone-mode: false
+      - name: Check the Agent review line
+        run: python3 .github/scripts/fm_review.py check-body --github-event
