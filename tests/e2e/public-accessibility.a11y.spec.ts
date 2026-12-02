@@ -13,6 +13,7 @@ import {
   signInAs,
   test,
 } from "./fixtures.ts";
+import { clientChunkPath } from "./helpers/client-chunks.ts";
 import { clearContactThrottle, resetDatabase } from "./helpers/database.ts";
 
 const CREDENTIAL_ARTIFACT_POLICY = {
@@ -82,55 +83,60 @@ const EXPECTED_ERROR_FIXTURE_MESSAGE = "E2E recoverable public error fixture";
 const installExpectedErrorConsoleNormalization = async (
   page: Page
 ): Promise<void> => {
-  await page.addInitScript((fixtureMessage) => {
-    const state = window as typeof window & {
-      __DARKFACTORY_E2E_EXPECTED_ERROR_CONSOLES__?: number;
-    };
-    state.__DARKFACTORY_E2E_EXPECTED_ERROR_CONSOLES__ = 0;
-    const reportConsoleError = console.error.bind(console);
-    let fixtureFollowupPending = false;
-    console.error = (...values: unknown[]): void => {
-      const first = values[0];
-      const isFixtureError =
-        !fixtureFollowupPending &&
-        values.length === 1 &&
-        ((first instanceof Error && first.message === fixtureMessage) ||
-          (typeof first === "string" &&
-            first.startsWith(`Error: ${fixtureMessage}\n`) &&
-            first.includes("at RecoverableErrorFixture")));
-      if (isFixtureError) {
-        fixtureFollowupPending = true;
-        state.__DARKFACTORY_E2E_EXPECTED_ERROR_CONSOLES__ =
-          (state.__DARKFACTORY_E2E_EXPECTED_ERROR_CONSOLES__ ?? 0) + 1;
-        reportConsoleError(`Error: ${fixtureMessage}`);
-        return;
-      }
-      const isFixtureComponentError =
-        fixtureFollowupPending &&
-        values.length === 1 &&
-        typeof first === "string" &&
-        first.startsWith("The above error occurred in a React component:") &&
-        (first.includes("at RecoverableErrorFixture") ||
-          first.includes("/recoverable-error-fixture-"));
-      if (isFixtureComponentError) {
-        fixtureFollowupPending = false;
-        console.error = reportConsoleError;
-        state.__DARKFACTORY_E2E_EXPECTED_ERROR_CONSOLES__ =
-          (state.__DARKFACTORY_E2E_EXPECTED_ERROR_CONSOLES__ ?? 0) + 1;
-        reportConsoleError(`React component error: ${fixtureMessage}`);
-        return;
-      }
-      if (fixtureFollowupPending) {
-        fixtureFollowupPending = false;
-        console.error = reportConsoleError;
-      }
-      reportConsoleError(...values);
-    };
-  }, EXPECTED_ERROR_FIXTURE_MESSAGE);
+  await page.addInitScript(
+    ({ fixtureChunkPath, fixtureMessage }) => {
+      const state = window as typeof window & {
+        __DARKFACTORY_E2E_EXPECTED_ERROR_CONSOLES__?: number;
+      };
+      state.__DARKFACTORY_E2E_EXPECTED_ERROR_CONSOLES__ = 0;
+      const reportConsoleError = console.error.bind(console);
+      let fixtureFollowupPending = false;
+      console.error = (...values: unknown[]): void => {
+        const first = values[0];
+        const isFixtureError =
+          !fixtureFollowupPending &&
+          values.length === 1 &&
+          ((first instanceof Error && first.message === fixtureMessage) ||
+            (typeof first === "string" &&
+              first.startsWith(`Error: ${fixtureMessage}\n`) &&
+              first.includes("at RecoverableErrorFixture")));
+        if (isFixtureError) {
+          fixtureFollowupPending = true;
+          state.__DARKFACTORY_E2E_EXPECTED_ERROR_CONSOLES__ =
+            (state.__DARKFACTORY_E2E_EXPECTED_ERROR_CONSOLES__ ?? 0) + 1;
+          reportConsoleError(`Error: ${fixtureMessage}`);
+          return;
+        }
+        const isFixtureComponentError =
+          fixtureFollowupPending &&
+          values.length === 1 &&
+          typeof first === "string" &&
+          first.startsWith("The above error occurred in a React component:") &&
+          (first.includes("at RecoverableErrorFixture") ||
+            first.includes(fixtureChunkPath));
+        if (isFixtureComponentError) {
+          fixtureFollowupPending = false;
+          console.error = reportConsoleError;
+          state.__DARKFACTORY_E2E_EXPECTED_ERROR_CONSOLES__ =
+            (state.__DARKFACTORY_E2E_EXPECTED_ERROR_CONSOLES__ ?? 0) + 1;
+          reportConsoleError(`React component error: ${fixtureMessage}`);
+          return;
+        }
+        if (fixtureFollowupPending) {
+          fixtureFollowupPending = false;
+          console.error = reportConsoleError;
+        }
+        reportConsoleError(...values);
+      };
+    },
+    {
+      fixtureChunkPath: clientChunkPath("recoverable-error-fixture"),
+      fixtureMessage: EXPECTED_ERROR_FIXTURE_MESSAGE,
+    }
+  );
 };
 
-const waitForStableDocument = async (page: Page): Promise<void> => {
-  await expectHydrated(page.locator("main"));
+const waitForFonts = async (page: Page): Promise<void> => {
   await page.evaluate(async () => {
     await Promise.all([
       document.fonts.load('16px "Geist Variable"'),
@@ -138,6 +144,11 @@ const waitForStableDocument = async (page: Page): Promise<void> => {
     ]);
     await document.fonts.ready;
   });
+};
+
+const waitForStableDocument = async (page: Page): Promise<void> => {
+  await expectHydrated(page.locator("main"));
+  await waitForFonts(page);
   // Public and auth shells expose the standalone picker; portal pages use the Appearance settings tab.
   const appearanceControl = page
     .locator("#application-theme-trigger, #user-menu-trigger")
@@ -443,21 +454,35 @@ for (const viewport of AXE_VIEWPORTS) {
     browserErrors,
     page,
   }, testInfo) => {
+    // Three guarded states, one behind the held loading fixture. At half a CPU
+    // core passing runs took up to 26 s, close to the 30 s default budget.
+    test.setTimeout(60_000);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize(viewport);
 
-    await page.goto("/loading-smoke", { waitUntil: "commit" });
-    await expect(
-      page.getByRole("status", { name: "Loading this page" })
-    ).toBeVisible();
+    // The fixture holds the loading boundary until this test releases it, so
+    // axe audits the boundary itself and never the completed page.
+    const holdId = `a11y-${viewport.name}-${testInfo.workerIndex}-${testInfo.retry}-${Date.now()}`;
+    await page.goto(`/loading-smoke?hold=${holdId}`, { waitUntil: "commit" });
+    const loadingStatus = page.getByRole("status", {
+      name: "Loading this page",
+    });
+    await expect(loadingStatus).toBeVisible();
+    // The document is still streaming; let the web fonts settle before the
+    // font contract reads document.fonts.status.
+    await waitForFonts(page);
     await assertDocumentContracts(page);
     await runAxe(page, testInfo, `public-loading-${viewport.name}`);
+    // Proof that axe ran on the held boundary: it is still on screen.
+    expect(await loadingStatus.isVisible()).toBe(true);
+    const release = await page.request.get(`/loading-smoke?release=${holdId}`);
+    expect(release.status()).toBe(200);
     await expect(
       page.getByRole("heading", {
         level: 1,
         name: "The loading fixture completed.",
       })
-    ).toBeVisible({ timeout: 10_000 });
+    ).toBeVisible({ timeout: 15_000 });
     await installExpectedErrorConsoleNormalization(page);
     browserErrors.allowConsoleError({
       message: `Error: ${EXPECTED_ERROR_FIXTURE_MESSAGE}`,
