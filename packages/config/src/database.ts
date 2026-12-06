@@ -1,7 +1,15 @@
 // What: Database provider profiles and request endpoint validation (local vs Hyperdrive/production).
 // Used by: apps/web/src/server/database-binding.ts, apps/web/src/server/request-scope.ts, apps/operator/src/server/operator-auth.ts.
 // See: docs/debugging.md#symptom--where-to-look (validateRequestDatabaseEndpoint); docs/deploy.md#hyperdrive.
-import type { ServerEnv } from "./server.ts";
+/** Runtime environment label used by database endpoint validation. */
+export type DatabaseAppEnvironment = "development" | "test" | "production";
+
+/** Minimal structural slice of server env required to compose a database profile. */
+export type DatabaseProfileEnv = Readonly<{
+  APP_ENV: DatabaseAppEnvironment;
+  DATABASE_PROVIDER: DatabaseProvider;
+  DATABASE_URL: string | undefined;
+}>;
 
 export const DATABASE_PROVIDERS = [
   "postgres",
@@ -40,7 +48,7 @@ export class DatabaseConfigurationError extends Error {
 }
 
 export type RequestDatabaseEndpointConfiguration = Readonly<{
-  appEnvironment: ServerEnv["APP_ENV"];
+  appEnvironment: DatabaseAppEnvironment;
   provider: DatabaseProvider;
   /** DATABASE_URL; absent when a Hyperdrive binding supplies the connection. */
   connectionString: string | undefined;
@@ -232,7 +240,7 @@ export const validateRequestDatabaseEndpoint = (
 };
 
 const getConnectionString = (
-  env: ServerEnv,
+  env: DatabaseProfileEnv,
   requestBinding?: DatabaseRequestBinding
 ): string => {
   if (
@@ -269,7 +277,7 @@ const getConnectionString = (
 };
 
 export const composeDatabaseProfile = (
-  env: ServerEnv,
+  env: DatabaseProfileEnv,
   requestBinding?: DatabaseRequestBinding
 ): DatabaseCompositionProfile => {
   validateRequestDatabaseEndpoint({

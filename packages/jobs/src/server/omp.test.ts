@@ -555,7 +555,7 @@ beforeEach(async () => {
   );
   originalProcessPath = process.env["PATH"];
   const executableDirectory = join(repositoriesRoot, "bin");
-  await mkdir(executableDirectory);
+  await mkdir(executableDirectory, { mode: 0o700 });
   const executablePath = join(executableDirectory, "omp");
   await writeFile(executablePath, "#!/bin/sh\nexit 0\n");
   await chmod(executablePath, 0o700);
@@ -563,8 +563,13 @@ beforeEach(async () => {
   repositoryDirectory = join(repositoriesRoot, "darkfactory");
   scopedDirectory = join(repositoryDirectory, "packages", "jobs");
   scopedFile = join(scopedDirectory, "representative.civet");
-  await mkdir(scopedDirectory, { recursive: true });
-  await mkdir(join(repositoryDirectory, ".git"), { recursive: true });
+  await mkdir(scopedDirectory, { recursive: true, mode: 0o700 });
+  // Ensure owner-only permissions regardless of host shell umask (e.g. Ubuntu 0002).
+  await chmod(repositoryDirectory, 0o700);
+  await mkdir(join(repositoryDirectory, ".git"), {
+    recursive: true,
+    mode: 0o700,
+  });
   await writeFile(
     join(repositoryDirectory, "package.json"),
     JSON.stringify({
@@ -643,7 +648,7 @@ beforeEach(async () => {
           }
           if (gitArguments[0] === "worktree" && gitArguments[1] === "add") {
             const workspaceDirectory = gitArguments[3]!;
-            await mkdir(workspaceDirectory, { recursive: true });
+            await mkdir(workspaceDirectory, { recursive: true, mode: 0o700 });
             for (const relativePath of trackedPaths) {
               const sourcePath = join(repositoryDirectory, relativePath);
               const workspacePath = join(workspaceDirectory, relativePath);
@@ -7157,10 +7162,11 @@ describe("OMP CLI adapter", () => {
     const skillsRoot = join(repositoriesRoot, "skills");
     for (const skillName of OMP_WAYFINDER_SKILLS) {
       const skillDirectory = join(skillsRoot, skillName);
-      await mkdir(skillDirectory, { recursive: true });
+      await mkdir(skillDirectory, { recursive: true, mode: 0o700 });
       await writeFile(
         join(skillDirectory, "SKILL.md"),
-        `---\nname: ${skillName}\n---\n`
+        `---\nname: ${skillName}\n---\n`,
+        { mode: 0o600 }
       );
     }
     const childSecret = "standalone-omp-child-environment-value";
