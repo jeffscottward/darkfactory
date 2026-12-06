@@ -9,37 +9,54 @@ import {
   withWorldReadMode,
 } from "./posix-mode.ts";
 
-describe("posix-mode arithmetic permission helpers", () => {
-  it("matches bitwise POSIX masks across every permission combination 0o000..0o777", () => {
-    const fileTypePrefix = 0o10_0000;
-    for (let perms = 0; perms <= 0o777; perms += 1) {
-      const mode = fileTypePrefix + perms;
-      expect(permissionBits(mode)).toBe(perms);
-      expect(isGroupOrOtherAccessible(mode)).toBe(perms % 0o100 !== 0);
-      expect(isGroupOrOtherWritable(mode)).toBe(
-        Math.floor(perms / 0o20) % 2 === 1 || Math.floor(perms / 0o2) % 2 === 1
-      );
-      expect(hasOwnerExecuteBit(mode)).toBe(
-        Math.floor(perms / 0o100) % 2 === 1
-      );
-      expect(hasAnyExecuteBit(mode)).toBe(
-        Math.floor(perms / 0o100) % 2 === 1 ||
-          Math.floor(perms / 0o10) % 2 === 1 ||
-          perms % 2 === 1
-      );
-      expect(isGroupOrOtherWritableOrAnyExec(mode)).toBe(
-        isGroupOrOtherWritable(mode) || hasAnyExecuteBit(mode)
-      );
-    }
-  });
+// Independent rwx octal digit decode table (0..7 -> { r, w, x }) without arithmetic bit-masks.
+const OCTAL_RWX: readonly Readonly<{ r: boolean; w: boolean; x: boolean }>[] = [
+  { r: false, w: false, x: false }, // 0: ---
+  { r: false, w: false, x: true }, // 1: --x
+  { r: false, w: true, x: false }, // 2: -w-
+  { r: false, w: true, x: true }, // 3: -wx
+  { r: true, w: false, x: false }, // 4: r--
+  { r: true, w: false, x: true }, // 5: r-x
+  { r: true, w: true, x: false }, // 6: rw-
+  { r: true, w: true, x: true }, // 7: rwx
+];
 
-  it("adds world read and optional execute bits identically to octal OR", () => {
-    expect(withWorldReadMode(0o10_0600, false)).toBe(0o644);
-    expect(withWorldReadMode(0o10_0700, false)).toBe(0o744);
-    expect(withWorldReadMode(0o10_0000, false)).toBe(0o444);
-    expect(withWorldReadMode(0o04_0700, true)).toBe(0o755);
-    expect(withWorldReadMode(0o04_0600, true)).toBe(0o755);
-    expect(withWorldReadMode(0o04_0555, true)).toBe(0o555);
-    expect(withWorldReadMode(0o04_0222, true)).toBe(0o777);
+const encodeOctalDigit = (r: boolean, w: boolean, x: boolean): number =>
+  (r ? 4 : 0) + (w ? 2 : 0) + (x ? 1 : 0);
+
+describe("posix-mode arithmetic permission helpers", () => {
+  it("matches independent rwx octal table across all 512 permission modes and file types", () => {
+    const prefixes = [0, 0o04_0000, 0o10_0000, 0o12_0000, 0o10_7000];
+    for (const prefix of prefixes) {
+      for (let perms = 0; perms <= 0o777; perms += 1) {
+        const mode = prefix + perms;
+        const octal = perms.toString(8).padStart(3, "0");
+        const u = OCTAL_RWX[Number(octal[0])]!;
+        const g = OCTAL_RWX[Number(octal[1])]!;
+        const o = OCTAL_RWX[Number(octal[2])]!;
+
+        expect(permissionBits(mode)).toBe(perms);
+        expect(isGroupOrOtherAccessible(mode)).toBe(
+          octal[1] !== "0" || octal[2] !== "0"
+        );
+        expect(isGroupOrOtherWritable(mode)).toBe(g.w || o.w);
+        expect(hasOwnerExecuteBit(mode)).toBe(u.x);
+        expect(hasAnyExecuteBit(mode)).toBe(u.x || g.x || o.x);
+        expect(isGroupOrOtherWritableOrAnyExec(mode)).toBe(
+          g.w || o.w || u.x || g.x || o.x
+        );
+
+        const expectedReadOnly =
+          encodeOctalDigit(true, u.w, u.x) * 64 +
+          encodeOctalDigit(true, g.w, g.x) * 8 +
+          encodeOctalDigit(true, o.w, o.x);
+        const expectedReadExec =
+          encodeOctalDigit(true, u.w, true) * 64 +
+          encodeOctalDigit(true, g.w, true) * 8 +
+          encodeOctalDigit(true, o.w, true);
+        expect(withWorldReadMode(mode, false)).toBe(expectedReadOnly);
+        expect(withWorldReadMode(mode, true)).toBe(expectedReadExec);
+      }
+    }
   });
 });

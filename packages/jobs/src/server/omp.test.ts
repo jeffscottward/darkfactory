@@ -7628,3 +7628,63 @@ describe("OMP CLI adapter", () => {
     return await result.lifecycle!.finalize("unpersisted");
   });
 });
+
+describe("decodeOmpImplementationArtifact RFC 4122 ownerNonce guard", () => {
+  it("accepts a valid RFC 4122 UUID and rejects nil or non-RFC-4122 version/variant nibbles", () => {
+    const changeHash = "a".repeat(64);
+    const workspaceKey = "b".repeat(64);
+    const sourceHead = "c".repeat(40);
+    const makeArtifact = (ownerNonce: string) => {
+      const content = JSON.stringify({
+        version: 1,
+        sourceHead,
+        workspaceKey,
+        ownerNonce,
+        changeHash,
+        entries: [
+          {
+            path: "packages/jobs/example.txt",
+            kind: "file",
+            mode: 0o644,
+            contentBase64: Buffer.from("hello").toString("base64"),
+          },
+        ],
+      });
+      const digest = createHash("sha256").update(content).digest("hex");
+      return {
+        identity: "workflow-implementation-artifact-v1" as const,
+        workspaceKey,
+        ownerNonce,
+        sourceHead,
+        changeHash,
+        bytes: Buffer.byteLength(content),
+        digest,
+        content,
+      };
+    };
+    expect(
+      decodeOmpImplementationArtifact(
+        makeArtifact("11111111-1111-4111-8111-111111111111"),
+        changeHash
+      ).ownerNonce
+    ).toBe("11111111-1111-4111-8111-111111111111");
+    expect(() =>
+      decodeOmpImplementationArtifact(
+        makeArtifact("00000000-0000-0000-0000-000000000000"),
+        changeHash
+      )
+    ).toThrow(OmpRequestError);
+    expect(() =>
+      decodeOmpImplementationArtifact(
+        makeArtifact("11111111-1111-6111-8111-111111111111"),
+        changeHash
+      )
+    ).toThrow(OmpRequestError);
+    expect(() =>
+      decodeOmpImplementationArtifact(
+        makeArtifact("11111111-1111-4111-0111-111111111111"),
+        changeHash
+      )
+    ).toThrow(OmpRequestError);
+  });
+});
