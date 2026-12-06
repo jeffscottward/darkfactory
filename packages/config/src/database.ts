@@ -8,7 +8,7 @@ export type DatabaseAppEnvironment = "development" | "test" | "production";
 export type DatabaseProfileEnv = Readonly<{
   APP_ENV: DatabaseAppEnvironment;
   DATABASE_PROVIDER: DatabaseProvider;
-  DATABASE_URL: string | undefined;
+  DATABASE_URL?: string | undefined;
 }>;
 
 export const DATABASE_PROVIDERS = [
