@@ -5,8 +5,8 @@ import {
   OMP_MODEL_RELAY_EXTRA_STDIO,
   type OmpModelRelaySession,
   ompModelsConfigFor,
-} from "../model-relay.ts";
-import { required } from "../required.ts";
+} from "../sandbox/model-relay.ts";
+import { required } from "../shared/required.ts";
 import {
   DEFAULT_ALLOWED_COMMANDS,
   DEFAULT_ALLOWED_EXECUTABLES,

@@ -22,12 +22,12 @@ The seven `workflow_*` tables were created by migrations 0005–0007 in the prod
 | macOS | Supported. The sandbox uses `/usr/bin/sandbox-exec`. |
 | Windows | Not supported. |
 
-Both sandboxes apply one filesystem policy (`packages/jobs/src/server/omp/sandbox-profiles.ts#sandboxProfileFor`, `packages/jobs/src/server/bubblewrap.ts#bubblewrapOmpArguments`):
+Both sandboxes apply one filesystem policy (`packages/jobs/src/server/omp/sandbox-profiles.ts#sandboxProfileFor`, `packages/jobs/src/server/sandbox/bubblewrap.ts#bubblewrapOmpArguments`):
 
 - The agent reads only its scope paths and writes to them only in implementation runs, plus its Wayfinder tracker and session directory. The rest of the repository, `.git`, your home directory and `/etc` (except DNS and TLS trust files) are invisible.
 - Git runs without network. On macOS the agent has network to reach its model API, and so do its tools: `read` can fetch URLs, and Wayfinder plans can use `web_search`. On Linux the agent has no network, so URL reads and web search fail and it reaches only its model (see [Models and credentials](#models-and-credentials)).
 - No capabilities. On Linux the sandbox also has a private process namespace and dies with the worker.
-- No new processes. The agent cannot start another process, and git can only for `git worktree add`, which runs git itself. The macOS profiles do not allow `process-fork`; on Linux bubblewrap loads a seccomp filter (`packages/jobs/src/server/seccomp.ts`) under which `fork`, `vfork` and any `clone` that is not a thread fail with `EPERM`. Threads still work, and so do OMP's subagents (the `task` tool), which run inside its process; a tool call that would start a program, such as reading `proc://`, fails.
+- No new processes. The agent cannot start another process, and git can only for `git worktree add`, which runs git itself. The macOS profiles do not allow `process-fork`; on Linux bubblewrap loads a seccomp filter (`packages/jobs/src/server/sandbox/seccomp.ts`) under which `fork`, `vfork` and any `clone` that is not a thread fail with `EPERM`. Threads still work, and so do OMP's subagents (the `task` tool), which run inside its process; a tool call that would start a program, such as reading `proc://`, fails.
 
 Before every run the worker checks the sandbox and fails closed with `OmpConfigurationError` (`packages/jobs/src/server/omp/sandbox-profiles.ts#requireSandboxBackend`): on any other platform, when `sandbox-exec` or `bwrap` is missing, when `bwrap` or `nsenter` is not root-owned or is writable by others, when bubblewrap cannot create namespaces (for example where AppArmor restricts user namespaces), when its process filter does not stop a test process from starting (the filter supports x86_64 and arm64 only), or, on Linux, when the model gateway is not configured, does not answer, or does not serve the run's model. Do not bypass these checks.
 
@@ -73,7 +73,7 @@ Sign in as an admin (the seeded `admin@domain.test` locally), start a Wayfinder 
 
 ## Models and credentials
 
-On Linux, OMP runs with no network and no credentials. Each run reaches exactly one model through a relay (`packages/jobs/src/server/model-relay.ts`) to a local `omp auth-gateway`, which holds the credentials.
+On Linux, OMP runs with no network and no credentials. Each run reaches exactly one model through a relay (`packages/jobs/src/server/sandbox/model-relay.ts`) to a local `omp auth-gateway`, which holds the credentials.
 
 DarkFactory does not choose the model. Set `WORKFLOW_OMP_MODEL` to the one you use, as `provider/model` from your gateway's model list; planning (Wayfinder), implementation and review all use it. The worker refuses to start with a gateway but no model.
 
@@ -96,7 +96,7 @@ Every run's usage counts against that model's subscription or key.
 
 ## How the verifier runs
 
-The worker mounts the changed workspace read-only in a Docker container (`packages/jobs/src/server/omp.ts#dockerVerifierArgumentsFor`). The runner in the image (`packages/jobs/verifier/runner.ts`) copies it, links the dependencies installed in the image into the copy, commits the copy to a new git repository, and runs the checks in `packages/jobs/verifier/checks.json` in order. A passing check prints only its ID; a failing check prints the last 12 KiB of its output.
+The worker mounts the changed workspace read-only in a Docker container (`packages/jobs/src/server/omp/omp.ts#dockerVerifierArgumentsFor`). The runner in the image (`packages/jobs/verifier/runner.ts`) copies it, links the dependencies installed in the image into the copy, commits the copy to a new git repository, and runs the checks in `packages/jobs/verifier/checks.json` in order. A passing check prints only its ID; a failing check prints the last 12 KiB of its output.
 
 The container has no network, a read-only root, no capabilities and user 65532. It gets 2 CPUs, 2 GiB of memory, 512 tasks and 300 s of CPU time per process. The task limit counts threads, and each Vite-based tool (Vitest, vinext) starts about 35. If a check fails with `EAGAIN` or `Resource temporarily unavailable`, a test started too many processes at once; limit its concurrency. `/tmp` allows executables; `/output` and `/cache` do not.
 

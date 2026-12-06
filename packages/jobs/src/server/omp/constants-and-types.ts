@@ -1,5 +1,5 @@
 // What: Shared constants, types, error classes and base utilities for the OMP CLI adapter.
-// Used by: packages/jobs/src/server/omp.ts and packages/jobs/src/server/omp/*.ts.
+// Used by: packages/jobs/src/server/omp/omp.ts and packages/jobs/src/server/omp/*.ts.
 import { createHash } from "node:crypto";
 import { stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -9,7 +9,7 @@ import {
   OmpModelRelayError,
   type OmpModelRelaySession,
   type OmpModelRoute,
-} from "../model-relay.ts";
+} from "../sandbox/model-relay.ts";
 
 export const DEFAULT_OMP_TIMEOUT_MS = 5 * 60 * 1000;
 export const DEFAULT_OMP_MAX_OUTPUT_BYTES = 32 * 1024;

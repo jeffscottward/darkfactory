@@ -1,5 +1,5 @@
 // What: Outbox port adapter bridging durable workflow repository rows to the workflow worker.
-// Used by: packages/jobs/src/server/workflow-runtime.ts.
+// Used by: packages/jobs/src/server/workflow-runtime/workflow-runtime.ts.
 import {
   canonicalJsonV1,
   MAX_WORKFLOW_HUMAN_REQUEST_BYTES_V1,
@@ -16,7 +16,7 @@ import {
   WORKFLOW_EFFECT_HANDLER_V2,
   type WorkflowEffectHandler,
   type WorkflowOutboxPort,
-} from "../workflow-worker.ts";
+} from "../workflow-worker/workflow-worker.ts";
 import {
   BASE_RETRY_MILLISECONDS,
   MAX_EFFECT_ATTEMPTS,

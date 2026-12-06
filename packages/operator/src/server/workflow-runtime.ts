@@ -48,7 +48,7 @@ export type OperatorWorkflowPortOptions = Readonly<{
 }>;
 
 // Classify by stable codes, not class identity: callers may load the throwing
-// module through a different entry (see packages/jobs/src/server/workflow-error.ts).
+// module through a different entry (see packages/jobs/src/server/shared/workflow-error.ts).
 const isRetryLimitReached = (error: unknown): boolean => {
   return (
     error instanceof Error &&

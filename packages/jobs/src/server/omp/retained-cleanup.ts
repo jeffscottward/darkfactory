@@ -2,7 +2,7 @@
 // Used by: packages/jobs/src/server/omp/execute.ts.
 import { realpath, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { isGroupOrOtherAccessible } from "../posix-mode.ts";
+import { isGroupOrOtherAccessible } from "../shared/posix-mode.ts";
 import {
   OMP_WORKTREES_DIRECTORY,
   OmpConfigurationError,

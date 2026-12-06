@@ -27,64 +27,64 @@
       "default": "./src/workflow/index.ts"
     },
     "./server/inline": {
-      "workerd": "./src/server/inline.ts",
-      "worker": "./src/server/inline.ts",
+      "workerd": "./src/server/inline/inline.ts",
+      "worker": "./src/server/inline/inline.ts",
       "browser": "./src/server/unsupported.ts",
-      "import": "./src/server/inline.ts",
-      "default": "./src/server/inline.ts"
+      "import": "./src/server/inline/inline.ts",
+      "default": "./src/server/inline/inline.ts"
     },
     "./server/omp": {
       "workerd": "./src/server/unsupported.ts",
       "worker": "./src/server/unsupported.ts",
       "browser": "./src/server/unsupported.ts",
-      "import": "./src/server/omp.ts",
-      "default": "./src/server/omp.ts"
+      "import": "./src/server/omp/omp.ts",
+      "default": "./src/server/omp/omp.ts"
     },
     "./server/wayfinder": {
       "workerd": "./src/server/unsupported.ts",
       "worker": "./src/server/unsupported.ts",
       "browser": "./src/server/unsupported.ts",
-      "import": "./src/server/wayfinder.ts",
-      "default": "./src/server/wayfinder.ts"
+      "import": "./src/server/wayfinder/wayfinder.ts",
+      "default": "./src/server/wayfinder/wayfinder.ts"
     },
     "./server/workflow-worker": {
       "workerd": "./src/server/unsupported.ts",
       "worker": "./src/server/unsupported.ts",
       "browser": "./src/server/unsupported.ts",
-      "import": "./src/server/workflow-worker.ts",
-      "default": "./src/server/workflow-worker.ts"
+      "import": "./src/server/workflow-worker/workflow-worker.ts",
+      "default": "./src/server/workflow-worker/workflow-worker.ts"
     },
     "./server/workflow-runtime": {
-      "workerd": "./src/server/workflow-runtime.ts",
-      "worker": "./src/server/workflow-runtime.ts",
+      "workerd": "./src/server/workflow-runtime/workflow-runtime.ts",
+      "worker": "./src/server/workflow-runtime/workflow-runtime.ts",
       "browser": "./src/server/unsupported.ts",
-      "import": "./src/server/workflow-runtime.ts",
-      "default": "./src/server/workflow-runtime.ts"
+      "import": "./src/server/workflow-runtime/workflow-runtime.ts",
+      "default": "./src/server/workflow-runtime/workflow-runtime.ts"
     },
     "./server/plan-evidence": {
-      "workerd": "./src/server/plan-evidence.ts",
-      "worker": "./src/server/plan-evidence.ts",
+      "workerd": "./src/server/wayfinder/plan-evidence.ts",
+      "worker": "./src/server/wayfinder/plan-evidence.ts",
       "browser": "./src/server/unsupported.ts",
-      "import": "./src/server/plan-evidence.ts",
-      "default": "./src/server/plan-evidence.ts"
+      "import": "./src/server/wayfinder/plan-evidence.ts",
+      "default": "./src/server/wayfinder/plan-evidence.ts"
     },
     "./server/workflow-error": {
-      "import": "./src/server/workflow-error.ts",
-      "default": "./src/server/workflow-error.ts"
+      "import": "./src/server/shared/workflow-error.ts",
+      "default": "./src/server/shared/workflow-error.ts"
     },
     "./server/workflow-repository": {
-      "workerd": "./src/server/workflow-repository.ts",
-      "worker": "./src/server/workflow-repository.ts",
+      "workerd": "./src/server/workflow-repository/workflow-repository.ts",
+      "worker": "./src/server/workflow-repository/workflow-repository.ts",
       "browser": "./src/server/unsupported.ts",
-      "import": "./src/server/workflow-repository.ts",
-      "default": "./src/server/workflow-repository.ts"
+      "import": "./src/server/workflow-repository/workflow-repository.ts",
+      "default": "./src/server/workflow-repository/workflow-repository.ts"
     },
     "./server/pilot-worker": {
       "workerd": "./src/server/unsupported.ts",
       "worker": "./src/server/unsupported.ts",
       "browser": "./src/server/unsupported.ts",
-      "import": "./src/server/pilot-worker.ts",
-      "default": "./src/server/pilot-worker.ts"
+      "import": "./src/server/pilot-worker/pilot-worker.ts",
+      "default": "./src/server/pilot-worker/pilot-worker.ts"
     },
     "./test": {
       "import": "./src/test.ts",
@@ -94,9 +94,9 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:unit": "pnpm exec vitest run --config ../../vitest.config.ts --project unit .",
-    "worker:pilot": "bun --env-file=../../.env src/server/pilot-worker-cli.ts",
-    "verifier:image:setup": "bun src/server/verifier-image.ts setup",
-    "verifier:image:check": "bun src/server/verifier-image.ts check"
+    "worker:pilot": "bun --env-file=../../.env src/server/pilot-worker/pilot-worker-cli.ts",
+    "verifier:image:setup": "bun src/server/sandbox/verifier-image.ts setup",
+    "verifier:image:check": "bun src/server/sandbox/verifier-image.ts check"
   },
   "dependencies": {
     "@darkfactory/db": "workspace:*",

@@ -15,8 +15,8 @@ import {
   isWorkflowRelativePathV1,
   MAX_WORKFLOW_SCOPE_PATHS,
 } from "../../workflow/index.ts";
-import { isGroupOrOtherWritable } from "../posix-mode.ts";
-import { required } from "../required.ts";
+import { isGroupOrOtherWritable } from "../shared/posix-mode.ts";
+import { required } from "../shared/required.ts";
 import {
   MAX_OMP_SKILL_BUNDLE_BYTES,
   MAX_OMP_SKILL_BUNDLE_ENTRIES,

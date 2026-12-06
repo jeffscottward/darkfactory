@@ -1,11 +1,11 @@
 // What: Workflow projection verification, approval binding IDs and evidence validators.
-// Used by: packages/jobs/src/server/workflow-runtime.ts and workflow-runtime/application.ts.
+// Used by: packages/jobs/src/server/workflow-runtime/workflow-runtime.ts and workflow-runtime/application.ts.
 import {
   createInitialWorkflowSnapshotV1,
   type WorkflowEffectKindV1,
   type WorkflowEventV1,
 } from "../../workflow/index.ts";
-import { isWorkflowError } from "../workflow-error.ts";
+import { isWorkflowError } from "../shared/workflow-error.ts";
 import {
   canonicalJsonV1,
   hashWorkflowEffectProposalV1,
@@ -26,20 +26,20 @@ import {
   OMP_VERIFIER_COMMAND_IDENTITY,
   OMP_VERIFIER_CONFIG_DIGEST,
   ompVerificationDigestFor,
-} from "../omp.ts";
+} from "../omp/omp.ts";
 import {
   parseWorkflowPlanEvidenceV1,
   type WorkflowPlanEvidenceV1,
-} from "../plan-evidence.ts";
+} from "../wayfinder/plan-evidence.ts";
 import type {
   PersistedWorkflowSnapshot,
   WorkflowEffectInput,
   WorkflowProjection,
-} from "../workflow-repository.ts";
+} from "../workflow-repository/workflow-repository.ts";
 import {
   WORKFLOW_EFFECT_HANDLER_V2,
   type WorkflowEffectCompletion,
-} from "../workflow-worker.ts";
+} from "../workflow-worker/workflow-worker.ts";
 import {
   type VerifiedWorkflowProjection,
   WorkflowProjectionVerificationError,

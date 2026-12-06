@@ -11,7 +11,7 @@ import {
   symlink,
 } from "node:fs/promises";
 import { join, relative } from "node:path";
-import { withWorldReadMode } from "../posix-mode.ts";
+import { withWorldReadMode } from "../shared/posix-mode.ts";
 import {
   OMP_VERIFIER_ARGV_IDENTITY,
   OMP_VERIFIER_COMMAND_IDENTITY,

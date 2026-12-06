@@ -1,5 +1,5 @@
 // What: Workflow outbox effect leasing, heartbeats, failure handling and retained resource claims.
-// Used by: packages/jobs/src/server/workflow-repository.ts and workflow-repository/finalize-effect.ts.
+// Used by: packages/jobs/src/server/workflow-repository/workflow-repository.ts and workflow-repository/finalize-effect.ts.
 import type {
   JsonObject,
   WorkflowRetainedResourceLeaseInput,

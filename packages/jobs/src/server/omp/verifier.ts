@@ -1,5 +1,5 @@
 // What: Docker verifier executable resolution, container arguments and bounded container execution.
-// Used by: packages/jobs/src/server/omp.ts and packages/jobs/src/server/omp/verify-effect.ts.
+// Used by: packages/jobs/src/server/omp/omp.ts and packages/jobs/src/server/omp/verify-effect.ts.
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { access, readFile, realpath, stat, rm } from "node:fs/promises";

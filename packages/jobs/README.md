@@ -17,12 +17,13 @@ it:
 - The operator app, the pilot worker and the OMP adapter are opt-in. The
   product app never builds or queries them.
 - OMP and git run in a filesystem sandbox: `sandbox-exec` on macOS, and
-  bubblewrap on Linux (`src/server/bubblewrap.ts`). Other platforms fail closed
+  bubblewrap on Linux (`src/server/sandbox/bubblewrap.ts`). Other platforms fail
+  closed
   with `OmpConfigurationError`. See `requireSandboxBackend` in
   `src/server/omp/sandbox-profiles.ts`.
 - On Linux the agent has no network and no credentials: each run reaches one
   model through a relay to a local `omp auth-gateway`
-  (`src/server/model-relay.ts`, and
+  (`src/server/sandbox/model-relay.ts`, and
   [Models and credentials](../../docs/operator.md#models-and-credentials)).
 
 ## Migrations
@@ -50,7 +51,7 @@ pnpm --filter @darkfactory/jobs verifier:image:setup
 pnpm --filter @darkfactory/jobs verifier:image:check
 ```
 
-`src/server/verifier-image.ts` refuses to run if `checks.json` or the argv
+`src/server/sandbox/verifier-image.ts` refuses to run if `checks.json` or the argv
 drift from their pinned digests. If you edit `checks.json`, re-pin
 `OMP_VERIFIER_CONFIG_DIGEST` and the matching constants in `verifier-image.ts`
 and `verifier/runner.ts`.

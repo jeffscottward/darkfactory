@@ -1,5 +1,5 @@
 // What: Shared types, constants and verification error class for the workflow runtime.
-// Used by: packages/jobs/src/server/workflow-runtime.ts and workflow-runtime/*.ts.
+// Used by: packages/jobs/src/server/workflow-runtime/workflow-runtime.ts and workflow-runtime/*.ts.
 import type {
   WorkflowEventV1,
   WorkflowJournalEntryV1,
@@ -7,21 +7,21 @@ import type {
 import type {
   WorkflowEffectCompletion,
   WorkflowEffectFailure,
-} from "../workflow-worker.ts";
+} from "../workflow-worker/workflow-worker.ts";
 import type {
   WorkflowEffectKindV1,
   WorkflowEffectScopeV1,
   WorkflowSnapshotV1,
 } from "../../workflow/index.ts";
-import type { OmpCliAdapter } from "../omp.ts";
-import type { WayfinderExecutionPort } from "../wayfinder.ts";
+import type { OmpCliAdapter } from "../omp/omp.ts";
+import type { WayfinderExecutionPort } from "../wayfinder/wayfinder.ts";
 import type {
   AddWorkflowMessageInput,
   DecideWorkflowApprovalInput,
   WorkflowProjection,
   WorkflowRepository,
-} from "../workflow-repository.ts";
-import type { WorkflowWorkerItemResult } from "../workflow-worker.ts";
+} from "../workflow-repository/workflow-repository.ts";
+import type { WorkflowWorkerItemResult } from "../workflow-worker/workflow-worker.ts";
 
 export const MAX_WORKFLOW_FINALIZATION_EVIDENCE_BYTES = 48 * 1024;
 export const MAX_EFFECT_ATTEMPTS = 3;

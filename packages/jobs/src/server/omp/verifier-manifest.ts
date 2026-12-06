@@ -1,10 +1,10 @@
 // What: Verifier control-file detection and cryptographic manifest comparison.
-// Used by: packages/jobs/src/server/omp.ts, omp/verifier.ts, omp/execute.ts.
+// Used by: packages/jobs/src/server/omp/omp.ts, omp/verifier.ts, omp/execute.ts.
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { lstat, readdir, readlink, realpath } from "node:fs/promises";
 import { join, relative } from "node:path";
-import { required } from "../required.ts";
+import { required } from "../shared/required.ts";
 import {
   OmpConfigurationError,
   VERIFIER_MANIFEST_MAX_BYTES,
