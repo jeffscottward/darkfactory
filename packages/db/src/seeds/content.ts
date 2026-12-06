@@ -2,13 +2,15 @@ import type { Address, FeatureItem } from "../schema/index.ts";
 import type { DatabaseExecutor } from "../server/client.ts";
 import {
   type CreateAddressInput,
-  type CreateFeatureItemInput,
   createAddressRepository,
+  type UpdateAddressInput,
+} from "../server/address-repository.ts";
+import {
+  type CreateFeatureItemInput,
   createFeatureItemRepository,
   type FeatureMutationContext,
-  type UpdateAddressInput,
   type UpdateFeatureItemInput,
-} from "../server/repositories.ts";
+} from "../server/feature-item-repository.ts";
 
 export type SeededAddressInput = CreateAddressInput & Readonly<{ id: string }>;
 export type SeededFeatureItemInput = CreateFeatureItemInput &

@@ -16,17 +16,17 @@ import {
   userPreferences,
 } from "../schema/index.ts";
 import type { Database } from "./client.ts";
+import { createAddressRepository } from "./address-repository.ts";
+import { createFeatureItemRepository } from "./feature-item-repository.ts";
+import { createProfileRepository } from "./profile-repository.ts";
+import { createRepositories } from "./repositories.ts";
 import {
-  createAddressRepository,
-  createFeatureItemRepository,
-  createProfileRepository,
-  createRepositories,
-  createUserPreferencesRepository,
   DatabaseConflictError,
   DatabasePersistenceError,
   InvalidRepositoryInputError,
   OptimisticConcurrencyError,
-} from "./repositories.ts";
+} from "./repository-errors.ts";
+import { createUserPreferencesRepository } from "./user-preferences-repository.ts";
 
 const FIXED_NOW = new Date("2026-01-02T03:04:05.000Z");
 const QUERY_DIALECT = new PgDialect();

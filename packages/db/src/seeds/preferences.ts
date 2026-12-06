@@ -3,7 +3,7 @@ import type { DatabaseExecutor } from "../server/client.ts";
 import {
   createUserPreferencesRepository,
   type UpsertUserPreferencesInput,
-} from "../server/repositories.ts";
+} from "../server/user-preferences-repository.ts";
 
 export const DEVELOPMENT_PREFERENCES: readonly UpsertUserPreferencesInput[] =
   Object.freeze([

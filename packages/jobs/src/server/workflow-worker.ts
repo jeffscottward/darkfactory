@@ -1,541 +1,64 @@
+// What: Durable workflow outbox worker with lease heartbeats, OMP execution and bounded recovery.
+// Used by: packages/jobs/src/server/workflow-runtime.ts, pilot-worker.ts.
+import { required } from "./required.ts";
+import { isWorkflowError } from "./workflow-error.ts";
 import {
-  canonicalJsonV1,
-  MAX_WORKFLOW_HUMAN_REQUEST_BYTES_V1,
-  MAX_WORKFLOW_SCOPE_BYTES,
-  parseWorkflowEffectScopeV1,
-  type WorkflowEffectScopeV1,
-  type WorkflowExecutionModeV1,
-} from "../workflow/index.ts";
-
-import {
-  decodeOmpImplementationArtifact,
-  type OmpCliAdapter,
   type OmpExecutionResult,
-  type OmpImplementationArtifact,
-  type OmpImplementationRecovery,
   type OmpPersistenceDisposition,
-  OmpProcessTerminationError,
-  type OmpVerificationAttempt,
   OmpWorkspaceCleanupError,
-  redactEffectiveOmpOutput,
+  OmpProcessTerminationError,
 } from "./omp.ts";
 import {
-  createWorkflowPlanEvidenceV1,
-  type WorkflowPlanEvidenceV1,
-} from "./plan-evidence.ts";
-import { required } from "./required.ts";
-import type { WayfinderExecutionPort } from "./wayfinder.ts";
-import { isWorkflowError } from "./workflow-error.ts";
+  type ClaimedWorkflowEffect as ClaimedWorkflowEffectType,
+  DEFAULT_WORKFLOW_HEARTBEAT_MS as DEFAULT_WORKFLOW_HEARTBEAT_MS_IMPL,
+  DEFAULT_WORKFLOW_LEASE_MS as DEFAULT_WORKFLOW_LEASE_MS_IMPL,
+  DEFAULT_WORKFLOW_POLL_MS as DEFAULT_WORKFLOW_POLL_MS_IMPL,
+  WORKFLOW_EFFECT_HANDLER_V1 as WORKFLOW_EFFECT_HANDLER_V1_IMPL,
+  WORKFLOW_EFFECT_HANDLER_V2 as WORKFLOW_EFFECT_HANDLER_V2_IMPL,
+  type WorkflowEffectCompletion as WorkflowEffectCompletionType,
+  type WorkflowEffectFailure as WorkflowEffectFailureType,
+  type WorkflowEffectHandler as WorkflowEffectHandlerType,
+  type WorkflowEffectKind as WorkflowEffectKindType,
+  type WorkflowOutboxPort as WorkflowOutboxPortType,
+  type WorkflowOutboxWorkerOptions as WorkflowOutboxWorkerOptionsType,
+  type WorkflowOutboxWorker as WorkflowOutboxWorkerType,
+  WorkflowWorkerConfigurationError as WorkflowWorkerConfigurationErrorImpl,
+  type WorkflowWorkerItemResult as WorkflowWorkerItemResultType,
+} from "./workflow-worker-types.ts";
+import {
+  completionFor,
+  exceptionFailure,
+  failureFor,
+  instructionFor,
+  planEvidenceFailureFor,
+  requirePositiveInteger,
+  SAFE_IDENTIFIER,
+  sanitizeExecutionResult,
+  validateClaim,
+  workflowImplementationRecoveryFromEvidenceImpl,
+} from "./workflow-worker-validation.ts";
 
-export const WORKFLOW_EFFECT_HANDLER_V1 = "workflow.omp";
-export const WORKFLOW_EFFECT_HANDLER_V2 = "workflow.omp.v2";
-export type WorkflowEffectHandler =
-  | typeof WORKFLOW_EFFECT_HANDLER_V1
-  | typeof WORKFLOW_EFFECT_HANDLER_V2;
-export const DEFAULT_WORKFLOW_LEASE_MS = 30_000;
-export const DEFAULT_WORKFLOW_HEARTBEAT_MS = 10_000;
-export const DEFAULT_WORKFLOW_POLL_MS = 1000;
+export const WORKFLOW_EFFECT_HANDLER_V1 = WORKFLOW_EFFECT_HANDLER_V1_IMPL;
+export const WORKFLOW_EFFECT_HANDLER_V2 = WORKFLOW_EFFECT_HANDLER_V2_IMPL;
+export type WorkflowEffectHandler = WorkflowEffectHandlerType;
+export const DEFAULT_WORKFLOW_LEASE_MS = DEFAULT_WORKFLOW_LEASE_MS_IMPL;
+export const DEFAULT_WORKFLOW_HEARTBEAT_MS = DEFAULT_WORKFLOW_HEARTBEAT_MS_IMPL;
+export const DEFAULT_WORKFLOW_POLL_MS = DEFAULT_WORKFLOW_POLL_MS_IMPL;
+export type WorkflowEffectKind = WorkflowEffectKindType;
+export type ClaimedWorkflowEffect = ClaimedWorkflowEffectType;
+export type WorkflowEffectCompletion = WorkflowEffectCompletionType;
+export type WorkflowEffectFailure = WorkflowEffectFailureType;
+export type WorkflowOutboxPort = WorkflowOutboxPortType;
+export type WorkflowWorkerItemResult = WorkflowWorkerItemResultType;
+export type WorkflowOutboxWorker = WorkflowOutboxWorkerType;
+export type WorkflowOutboxWorkerOptions = WorkflowOutboxWorkerOptionsType;
+export const WorkflowWorkerConfigurationError =
+  WorkflowWorkerConfigurationErrorImpl;
+export type WorkflowWorkerConfigurationError =
+  WorkflowWorkerConfigurationErrorImpl;
 
-export type WorkflowEffectKind = "plan" | "implement" | "verify";
-
-export type ClaimedWorkflowEffect = Readonly<{
-  id: string;
-  runId: string;
-  ownerId: string;
-  handler: WorkflowEffectHandler;
-  idempotencyKey: string;
-  effectId: string;
-  effectKind: WorkflowEffectKind;
-  effectScope: string;
-  taskMetadata?: Readonly<{
-    taskId: string;
-    workspaceId: string;
-    taskRevision: number;
-    taskHash: string;
-    sourceSequence: number;
-    executionMode?: WorkflowExecutionModeV1;
-    humanRequest?: string;
-    planClarification?: string;
-  }>;
-  implementationEvidence?: unknown;
-  implementationChangeHash?: unknown;
-  attemptCount: number;
-  leaseOwner: string;
-  fenceToken: number;
-}>;
-
-export type WorkflowEffectCompletion = Readonly<{
-  status: "succeeded";
-  eventType:
-    | "PLAN_SUCCEEDED"
-    | "IMPLEMENTATION_SUCCEEDED"
-    | "VERIFICATION_SUCCEEDED";
-  exitCode: 0;
-  durationMs: number;
-  outputBytes: number;
-  outputTruncated: boolean;
-  outputRedacted: boolean;
-  changeHash: string | null;
-  changedPaths: readonly string[];
-  verification?: OmpVerificationAttempt | null;
-  plan: WorkflowPlanEvidenceV1 | null;
-  implementationArtifact?: OmpImplementationArtifact | null;
-}>;
-
-export type WorkflowEffectFailure = Readonly<{
-  status: "failed";
-  eventType: "EFFECT_FAILED";
-  failureCode: Exclude<OmpExecutionResult["status"], "succeeded">;
-  exitCode: number | null;
-  durationMs: number;
-  outputBytes: number;
-  outputTruncated: boolean;
-  outputRedacted: boolean;
-  changeHash: string | null;
-  changedPaths: readonly string[];
-  verification?: OmpVerificationAttempt | null;
-  implementationArtifact?: OmpImplementationArtifact | null;
-
-  retryable: boolean;
-}>;
-
-export type WorkflowOutboxPort = Readonly<{
-  claimDueEffects: (
-    input: Readonly<{
-      handler: WorkflowEffectHandler;
-      leaseOwner: string;
-      limit: number;
-      leaseMilliseconds: number;
-    }>
-  ) => Promise<readonly ClaimedWorkflowEffect[]>;
-  heartbeatEffect: (
-    input: Readonly<{
-      id: string;
-      leaseOwner: string;
-      fenceToken: number;
-      leaseMilliseconds: number;
-    }>
-  ) => Promise<boolean>;
-  completeEffect: (
-    input: Readonly<{
-      id: string;
-      leaseOwner: string;
-      fenceToken: number;
-      result: WorkflowEffectCompletion;
-    }>
-  ) => Promise<boolean>;
-  failEffect: (
-    input: Readonly<{
-      id: string;
-      leaseOwner: string;
-      fenceToken: number;
-      result: WorkflowEffectFailure;
-    }>
-  ) => Promise<boolean | OmpPersistenceDisposition>;
-}>;
-
-export type WorkflowWorkerItemResult = Readonly<{
-  id: string;
-  status: "completed" | "failed" | "lease-lost";
-}>;
-
-export type WorkflowOutboxWorker = Readonly<{
-  runOnce: () => Promise<readonly WorkflowWorkerItemResult[]>;
-  start: () => Promise<void>;
-  stop: () => Promise<void>;
-  isRunning: () => boolean;
-}>;
-
-export type WorkflowOutboxWorkerOptions = Readonly<{
-  repository: WorkflowOutboxPort;
-  adapter: OmpCliAdapter;
-  wayfinderAdapter?: WayfinderExecutionPort;
-  leaseOwner: string;
-  authorizeRepository: (ownerId: string, repositoryId: string) => boolean;
-  leaseMilliseconds?: number;
-  heartbeatMilliseconds?: number;
-  pollMilliseconds?: number;
-  batchSize?: number;
-}>;
-
-export class WorkflowWorkerConfigurationError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "WorkflowWorkerConfigurationError";
-  }
-}
-
-type ValidatedWorkflowClaim = Readonly<{
-  scope: WorkflowEffectScopeV1;
-  recovery?: OmpImplementationRecovery;
-}>;
-
-export const workflowImplementationRecoveryFromEvidence = (
-  value: unknown
-): Readonly<{
-  scope: WorkflowEffectScopeV1;
-  recovery: OmpImplementationRecovery;
-}> => {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new WorkflowWorkerConfigurationError(
-      "Workflow implementation recovery evidence is missing"
-    );
-  }
-  const evidence = value as Readonly<Record<string, unknown>>;
-  const effectScope = evidence["effectScope"];
-  const changeHash = evidence["changeHash"];
-  const implementationArtifact = evidence["implementationArtifact"];
-  if (
-    evidence["effectKind"] !== "implement" ||
-    evidence["status"] !== "succeeded" ||
-    evidence["eventType"] !== "IMPLEMENTATION_SUCCEEDED" ||
-    evidence["exitCode"] !== 0 ||
-    typeof effectScope !== "string" ||
-    typeof changeHash !== "string" ||
-    typeof implementationArtifact !== "object" ||
-    implementationArtifact === null ||
-    Array.isArray(implementationArtifact)
-  ) {
-    throw new WorkflowWorkerConfigurationError(
-      "Workflow implementation recovery evidence is invalid"
-    );
-  }
-  let scope: WorkflowEffectScopeV1;
-  try {
-    scope = parseWorkflowEffectScopeV1(JSON.parse(effectScope));
-    if (canonicalJsonV1(scope) !== effectScope) {
-      throw new Error("non-canonical scope");
-    }
-    decodeOmpImplementationArtifact(
-      implementationArtifact as OmpImplementationArtifact,
-      changeHash
-    );
-  } catch {
-    throw new WorkflowWorkerConfigurationError(
-      "Workflow implementation recovery evidence is invalid"
-    );
-  }
-  return Object.freeze({
-    scope,
-    recovery: Object.freeze({
-      artifact: implementationArtifact as OmpImplementationArtifact,
-      changeHash,
-    }),
-  });
-};
-
-const SAFE_IDENTIFIER = /^[A-Za-z0-9._:/-]{1,256}$/u;
-
-const requirePositiveInteger = (
-  value: number,
-  name: string,
-  maximum: number
-): number => {
-  if (!Number.isSafeInteger(value) || value <= 0 || value > maximum) {
-    throw new WorkflowWorkerConfigurationError(
-      `${name} must be a positive bounded integer`
-    );
-  }
-  return value;
-};
-
-const validateClaim = (
-  claim: ClaimedWorkflowEffect
-): ValidatedWorkflowClaim => {
-  if (
-    claim.handler !== WORKFLOW_EFFECT_HANDLER_V1 &&
-    claim.handler !== WORKFLOW_EFFECT_HANDLER_V2
-  ) {
-    throw new WorkflowWorkerConfigurationError(
-      "Unexpected workflow effect handler"
-    );
-  }
-  for (const value of [
-    claim.id,
-    claim.runId,
-    claim.ownerId,
-    claim.effectId,
-    claim.idempotencyKey,
-  ]) {
-    if (!SAFE_IDENTIFIER.test(value)) {
-      throw new WorkflowWorkerConfigurationError(
-        "Workflow effect identifiers must contain only safe characters"
-      );
-    }
-  }
-  if (
-    claim.effectScope.length === 0 ||
-    new TextEncoder().encode(claim.effectScope).byteLength >
-      MAX_WORKFLOW_SCOPE_BYTES ||
-    /[\u0000-\u001F\u007F]/u.test(claim.effectScope)
-  ) {
-    throw new WorkflowWorkerConfigurationError(
-      "Workflow effect scope is invalid"
-    );
-  }
-  let effectScope: WorkflowEffectScopeV1;
-  try {
-    effectScope = parseWorkflowEffectScopeV1(JSON.parse(claim.effectScope));
-  } catch {
-    throw new WorkflowWorkerConfigurationError(
-      "Workflow effect scope is invalid"
-    );
-  }
-  if (canonicalJsonV1(effectScope) !== claim.effectScope) {
-    throw new WorkflowWorkerConfigurationError(
-      "Workflow effect scope must use canonical JSON"
-    );
-  }
-  if (claim.taskMetadata !== undefined) {
-    if (
-      claim.taskMetadata.taskId.length === 0 ||
-      new TextEncoder().encode(claim.taskMetadata.taskId).byteLength > 1024 ||
-      /[\u0000-\u001F\u007F]/u.test(claim.taskMetadata.taskId)
-    ) {
-      throw new WorkflowWorkerConfigurationError(
-        "Workflow task title is invalid"
-      );
-    }
-    for (const value of [
-      claim.taskMetadata.workspaceId,
-      claim.taskMetadata.taskHash,
-    ]) {
-      if (!SAFE_IDENTIFIER.test(value)) {
-        throw new WorkflowWorkerConfigurationError(
-          "Workflow task metadata must contain only safe identifiers"
-        );
-      }
-    }
-    if (
-      !Number.isSafeInteger(claim.taskMetadata.taskRevision) ||
-      claim.taskMetadata.taskRevision < 0 ||
-      !Number.isSafeInteger(claim.taskMetadata.sourceSequence) ||
-      claim.taskMetadata.sourceSequence < 0
-    ) {
-      throw new WorkflowWorkerConfigurationError(
-        "Workflow task metadata is invalid"
-      );
-    }
-    const executionMode = claim.taskMetadata.executionMode;
-    const humanRequest = claim.taskMetadata.humanRequest;
-    if (
-      (executionMode === undefined && humanRequest !== undefined) ||
-      (executionMode === "pilot" && humanRequest !== undefined) ||
-      (executionMode === "wayfinder" &&
-        (typeof humanRequest !== "string" ||
-          humanRequest.length === 0 ||
-          new TextEncoder().encode(humanRequest).byteLength >
-            MAX_WORKFLOW_HUMAN_REQUEST_BYTES_V1 ||
-          /[\u0000-\u001F\u007F]/u.test(humanRequest))) ||
-      (executionMode !== undefined &&
-        executionMode !== "pilot" &&
-        executionMode !== "wayfinder")
-    ) {
-      throw new WorkflowWorkerConfigurationError(
-        "Workflow execution metadata is invalid"
-      );
-    }
-    const planClarification = claim.taskMetadata.planClarification;
-    if (
-      planClarification !== undefined &&
-      (planClarification.length === 0 ||
-        planClarification.trim() !== planClarification ||
-        new TextEncoder().encode(planClarification).byteLength >
-          MAX_WORKFLOW_HUMAN_REQUEST_BYTES_V1 ||
-        /[\u0000-\u001F\u007F]/u.test(planClarification))
-    ) {
-      throw new WorkflowWorkerConfigurationError(
-        "Workflow plan clarification is invalid"
-      );
-    }
-    if (
-      claim.handler === WORKFLOW_EFFECT_HANDLER_V1 &&
-      planClarification !== undefined
-    ) {
-      throw new WorkflowWorkerConfigurationError(
-        "Legacy workflow effects cannot carry plan clarification"
-      );
-    }
-  }
-  if (!["plan", "implement", "verify"].includes(claim.effectKind)) {
-    throw new WorkflowWorkerConfigurationError(
-      "Unexpected workflow effect kind"
-    );
-  }
-  if (
-    claim.effectKind !== "plan" &&
-    claim.taskMetadata?.planClarification !== undefined
-  ) {
-    throw new WorkflowWorkerConfigurationError(
-      "Workflow plan clarification belongs only to plan effects"
-    );
-  }
-  if (!Number.isSafeInteger(claim.fenceToken) || claim.fenceToken <= 0) {
-    throw new WorkflowWorkerConfigurationError("Invalid workflow effect fence");
-  }
-  const recovered =
-    claim.effectKind === "verify"
-      ? workflowImplementationRecoveryFromEvidence(claim.implementationEvidence)
-      : undefined;
-  if (
-    recovered !== undefined &&
-    (canonicalJsonV1(recovered.scope) !== canonicalJsonV1(effectScope) ||
-      typeof claim.implementationChangeHash !== "string" ||
-      recovered.recovery.changeHash !== claim.implementationChangeHash)
-  ) {
-    throw new WorkflowWorkerConfigurationError(
-      "Workflow implementation recovery binding changed"
-    );
-  }
-  return Object.freeze({
-    scope: effectScope,
-    ...(recovered === undefined ? {} : { recovery: recovered.recovery }),
-  });
-};
-
-const instructionFor = (
-  claim: ClaimedWorkflowEffect,
-  scope: WorkflowEffectScopeV1
-): string => {
-  const task = claim.taskMetadata;
-  return [
-    "Execute one bounded DarkFactory workflow effect.",
-    `Run ID: ${claim.runId}.`,
-    `Effect ID: ${claim.effectId}.`,
-    `Effect kind: ${claim.effectKind}.`,
-    `Scope: ${canonicalJsonV1(scope)}.`,
-    ...(task === undefined
-      ? []
-      : [
-          `Task title: ${JSON.stringify(task.taskId)}.`,
-          `Workspace ID: ${task.workspaceId}.`,
-          `Task revision: ${task.taskRevision}.`,
-          `Task hash: ${task.taskHash}.`,
-          `Source sequence: ${task.sourceSequence}.`,
-          ...(task.planClarification === undefined
-            ? []
-            : [
-                `Requested plan changes: ${JSON.stringify(task.planClarification)}.`,
-              ]),
-        ]),
-  ].join(" ");
-};
-
-const completionEventFor = (
-  kind: WorkflowEffectKind
-): WorkflowEffectCompletion["eventType"] => {
-  if (kind === "plan") return "PLAN_SUCCEEDED";
-  if (kind === "implement") return "IMPLEMENTATION_SUCCEEDED";
-  return "VERIFICATION_SUCCEEDED";
-};
-
-const outputMetadata = (result: OmpExecutionResult) => ({
-  durationMs: result.durationMs,
-  outputBytes: result.output.stdoutBytes + result.output.stderrBytes,
-  outputTruncated: result.output.truncated,
-  outputRedacted: result.output.redacted,
-});
-
-const sanitizeExecutionResult = (
-  result: OmpExecutionResult
-): OmpExecutionResult => {
-  const stdout = redactEffectiveOmpOutput(result.output.stdout);
-  const stderr = redactEffectiveOmpOutput(result.output.stderr);
-  if (!(stdout.redacted || stderr.redacted)) return result;
-  return Object.freeze({
-    ...result,
-    output: Object.freeze({
-      stdout: stdout.value,
-      stderr: stderr.value,
-      stdoutBytes: Buffer.byteLength(stdout.value),
-      stderrBytes: Buffer.byteLength(stderr.value),
-      truncated: result.output.truncated,
-      redacted: true,
-    }),
-  });
-};
-
-const completionFor = (
-  claim: ClaimedWorkflowEffect,
-  result: OmpExecutionResult & Readonly<{ status: "succeeded" }>
-): WorkflowEffectCompletion => {
-  const plan =
-    claim.effectKind === "plan"
-      ? createWorkflowPlanEvidenceV1(result.output)
-      : null;
-  return Object.freeze({
-    status: "succeeded",
-    eventType: completionEventFor(claim.effectKind),
-    exitCode: 0,
-    ...outputMetadata(result),
-    changeHash:
-      claim.effectKind === "plan" ? null : (result.change?.changeHash ?? null),
-    changedPaths:
-      claim.effectKind === "implement"
-        ? (result.change?.changedPaths ?? Object.freeze([]))
-        : Object.freeze([]),
-    plan,
-    verification:
-      claim.effectKind === "verify" ? (result.verification ?? null) : null,
-    implementationArtifact:
-      claim.effectKind === "implement"
-        ? (result.implementationArtifact ?? null)
-        : null,
-  });
-};
-
-const failureFor = (
-  claim: ClaimedWorkflowEffect,
-  result: OmpExecutionResult &
-    Readonly<{
-      status: Exclude<OmpExecutionResult["status"], "succeeded">;
-    }>
-): WorkflowEffectFailure =>
-  Object.freeze({
-    status: "failed",
-    eventType: "EFFECT_FAILED",
-    failureCode: result.status,
-    exitCode: result.exitCode,
-    ...outputMetadata(result),
-    changeHash:
-      claim.effectKind === "plan" ? null : (result.change?.changeHash ?? null),
-    changedPaths:
-      claim.effectKind === "implement"
-        ? (result.change?.changedPaths ?? Object.freeze([]))
-        : Object.freeze([]),
-    verification: result.verification ?? null,
-    implementationArtifact:
-      claim.effectKind === "implement"
-        ? (result.implementationArtifact ?? null)
-        : null,
-
-    retryable: result.status !== "aborted",
-  });
-
-const exceptionFailure = (): WorkflowEffectFailure =>
-  Object.freeze({
-    status: "failed",
-    eventType: "EFFECT_FAILED",
-    failureCode: "failed",
-    exitCode: null,
-    durationMs: 0,
-    outputBytes: 0,
-    outputTruncated: false,
-    outputRedacted: false,
-    changeHash: null,
-    changedPaths: Object.freeze([]),
-    verification: null,
-    implementationArtifact: null,
-    retryable: false,
-  });
-
-const planEvidenceFailureFor = (
-  result: OmpExecutionResult
-): WorkflowEffectFailure =>
-  Object.freeze({
-    ...exceptionFailure(),
-    ...outputMetadata(result),
-  });
+export const workflowImplementationRecoveryFromEvidence =
+  workflowImplementationRecoveryFromEvidenceImpl;
 
 export const createWorkflowOutboxWorker = (
   options: WorkflowOutboxWorkerOptions

@@ -68,36 +68,42 @@ export {
 export type {
   AddressRepository,
   CreateAddressInput,
+  OptimisticAddressIdInput,
+  OptimisticAddressUpdateInput,
+  UpdateAddressInput,
+} from "./address-repository.ts";
+export { createAddressRepository } from "./address-repository.ts";
+export type {
   CreateFeatureItemInput,
   FeatureItemRepository,
   FeatureListFilters,
   FeatureMutationContext,
-  OptimisticAddressIdInput,
-  OptimisticAddressUpdateInput,
-  OptimisticProfileInput,
-  OptimisticUserPreferencesInput,
-  ProfileRepository,
-  Repositories,
-  RepositoryDependencies,
-  UpdateAddressInput,
   UpdateFeatureItemInput,
+} from "./feature-item-repository.ts";
+export { createFeatureItemRepository } from "./feature-item-repository.ts";
+export type {
+  OptimisticProfileInput,
+  ProfileRepository,
   UpsertProfileInput,
-  UpsertUserPreferencesInput,
-  UpsertUserThemeInput,
-  UserPreferencesRepository,
-  UserThemePreference,
-} from "./repositories.ts";
+} from "./profile-repository.ts";
+export { createProfileRepository } from "./profile-repository.ts";
+export type { Repositories } from "./repositories.ts";
+export { createRepositories } from "./repositories.ts";
 export {
-  createAddressRepository,
-  createFeatureItemRepository,
-  createProfileRepository,
-  createRepositories,
-  createUserPreferencesRepository,
   DatabaseConflictError,
   DatabasePersistenceError,
   InvalidRepositoryInputError,
   OptimisticConcurrencyError,
-} from "./repositories.ts";
+} from "./repository-errors.ts";
+export type { RepositoryDependencies } from "./repository-shared.ts";
+export type {
+  OptimisticUserPreferencesInput,
+  UpsertUserPreferencesInput,
+  UpsertUserThemeInput,
+  UserPreferencesRepository,
+  UserThemePreference,
+} from "./user-preferences-repository.ts";
+export { createUserPreferencesRepository } from "./user-preferences-repository.ts";
 export type {
   BackgroundTaskScheduler,
   DatabaseRequestScope,

@@ -47,6 +47,33 @@ Nothing depends on an app, capability bricks depend on nothing but tooling, and 
 
 `ai` is the reference capability brick: a port, a Groq adapter, a recording fake and a browser guard, with no app wired to it yet. Copy its shape when you add a capability ([docs/capabilities.md](docs/capabilities.md)).
 
+## Directory structure
+
+- `apps/` — Deployable applications
+  - `apps/web/` — Product web app (vinext App Router pages, oRPC/auth route handlers, Cloudflare Worker config)
+  - `apps/operator/` — Opt-in agent-SDLC operator web app
+- `packages/` — Workspace bricks (each declares a `brick` role in `package.json`)
+  - `packages/api/` — oRPC contracts (`packages/api/src/contracts/`), domain route modules (`packages/api/src/server/routes/`), services, generated `openapi.json`
+  - `packages/auth/` — Better Auth factory, provisioning, seed identity, session guards and route handler
+  - `packages/config/` — Zod server/client env schemas, database provider profiles and `capabilities.yaml` loader
+  - `packages/db/` — Drizzle schema, SQL migrations, per-entity repositories and dev seeds
+  - `packages/observability/` — Structured event and telemetry ports, evlog/OTel adapters and redaction
+  - `packages/ui/` — Shared Tailwind + shadcn presentational components and theme tokens
+  - `packages/state/` — XState lifecycle machines and Zustand UI stores
+  - `packages/email/` — Email capability port, Resend/local-preview adapters and `./test` fakes
+  - `packages/analytics/` — Analytics capability port, PostHog adapter and `./test` fakes
+  - `packages/ai/` — Reference AI capability port, Groq adapter and `./test` fakes
+  - `packages/jobs/` — Opt-in durable workflow runtime, repository, outbox worker, OMP sandbox adapter (`packages/jobs/src/server/omp/`) and Wayfinder integration
+  - `packages/operator/` — Opt-in operator oRPC contract, client and workflow service
+  - `packages/testkit/` — Isolated local PostgreSQL test database harness
+- `scripts/` — Bun CLIs behind root `package.json` commands (`setup`, `init`, `dev`, `docs`, `doctor`, `graph`, `generate-feature`, `database`, `deployment`, `hooks`, `ci`)
+- `tests/` — Integration (`tests/integration/`), feature-generator (`tests/generator/`), Playwright E2E/a11y (`tests/e2e/`) and shared fixtures (`tests/fixtures/`)
+- `docs/` — Architecture ADRs (`docs/adr/`), guides and generated package graph (`docs/generated/package-graph.md`)
+- `design-system/darkfactory/` — UI design specification (`MASTER.md`)
+- `infra/docker/` — Local PostgreSQL Docker Compose setup
+- `.agents/skills/` — Harness-agnostic role playbooks (`.claude/skills` symlinks here)
+- `.github/workflows/` — Required CI verification lanes, CodeQL, dependency review and review-freshness checks
+
 ## Quickstart
 
 You need [mise](https://mise.jdx.dev/), which installs the toolchain pinned in [`mise.toml`](mise.toml), and Docker for local Postgres (or your own PostgreSQL 17 with the roles in [`infra/docker/postgres.compose.yml`](infra/docker/postgres.compose.yml)).

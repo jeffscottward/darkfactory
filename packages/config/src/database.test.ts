@@ -4,6 +4,7 @@ import {
   composeDatabaseProfile,
   DATABASE_PROVIDER_PROFILES,
   DATABASE_PROVIDERS,
+  type DatabaseProfileEnv,
   type DatabaseProvider,
   type DatabaseRequestBinding,
   DatabaseConfigurationError,
@@ -434,5 +435,23 @@ describe("composeDatabaseProfile", () => {
     expect(clientEnv).not.toHaveProperty("DATABASE_PROVIDER");
     expect(clientEnv).not.toHaveProperty("DATABASE_URL");
     return expect(serializedClientEnv).not.toContain(DATABASE_URL);
+  });
+});
+
+describe("DatabaseProfileEnv structural compatibility with ServerEnv", () => {
+  it("accepts a parsed ServerEnv without widening or circular imports", () => {
+    const serverEnv: ServerEnv = parseServerEnv({
+      APP_ENV: "development",
+      APP_URL: "https://darkfactory.localhost",
+      DATABASE_PROVIDER: "postgres",
+      DATABASE_URL: "postgresql://user:pass@127.0.0.1:5432/darkfactory",
+      BETTER_AUTH_SECRET: "12345678901234567890123456789012",
+      CONTACT_THROTTLE_SECRET: "12345678901234567890123456789012",
+      EMAIL_FROM: "DarkFactory <no-reply@darkfactory.localhost>",
+    });
+    const profileEnv: DatabaseProfileEnv = serverEnv;
+    expect(composeDatabaseProfile(profileEnv).composition.provider).toBe(
+      "postgres"
+    );
   });
 });

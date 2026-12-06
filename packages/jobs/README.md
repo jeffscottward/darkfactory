@@ -19,7 +19,7 @@ it:
 - OMP and git run in a filesystem sandbox: `sandbox-exec` on macOS, and
   bubblewrap on Linux (`src/server/bubblewrap.ts`). Other platforms fail closed
   with `OmpConfigurationError`. See `requireSandboxBackend` in
-  `src/server/omp.ts`.
+  `src/server/omp/sandbox-profiles.ts`.
 - On Linux the agent has no network and no credentials: each run reaches one
   model through a relay to a local `omp auth-gateway`
   (`src/server/model-relay.ts`, and
