@@ -14,9 +14,9 @@ export const normalizeDirectorySegment = (segment: string): string => {
   const normalized = body.toLowerCase().replace(/[-_\s]+/gu, "");
   return hasLeadingDot ? `.${normalized}` : normalized;
 };
-
 const isPluralVariant = (shorter: string, longer: string): boolean => {
-  if (shorter.length < 2) return false;
+  const stem = shorter.startsWith(".") ? shorter.slice(1) : shorter;
+  if (stem.length < 2) return false;
   if (longer === `${shorter}s`) return true;
   if (/(?:ch|sh|x|z|s)$/u.test(shorter) && longer === `${shorter}es`) {
     return true;

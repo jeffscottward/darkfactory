@@ -1,5 +1,5 @@
 // What: Public entrypoint for the OMP CLI adapter: sandboxed runs, verifier manifests, artifact capture and output redaction.
-// Used by: packages/jobs/src/server/pilot-worker/pilot-worker.ts#createOmpCliAdapter; workflow-runtime.ts, wayfinder.ts, plan-evidence.ts.
+// Used by: packages/jobs/src/server/pilot-worker/pilot-worker.ts#createOmpCliAdapter; workflow-runtime/workflow-runtime.ts, wayfinder/wayfinder.ts, wayfinder/plan-evidence.ts.
 // See: docs/debugging.md#symptom--where-to-look (OmpConfigurationError); docs/operator.md#safety.
 import { constants } from "node:fs";
 import { open } from "node:fs/promises";

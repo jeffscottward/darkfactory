@@ -1,5 +1,5 @@
 // What: Durable workflow outbox worker with lease heartbeats, OMP execution and bounded recovery.
-// Used by: packages/jobs/src/server/workflow-runtime/workflow-runtime.ts, pilot-worker.ts.
+// Used by: packages/jobs/src/server/workflow-runtime/workflow-runtime.ts.
 import { required } from "../shared/required.ts";
 import { isWorkflowError } from "../shared/workflow-error.ts";
 import {

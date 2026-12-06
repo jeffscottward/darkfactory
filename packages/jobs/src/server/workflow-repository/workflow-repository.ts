@@ -1,5 +1,5 @@
 // What: Public entrypoint for the durable PostgreSQL workflow repository.
-// Used by: packages/jobs/src/server/workflow-runtime/workflow-runtime.ts, pilot-worker.ts, packages/operator.
+// Used by: packages/jobs/src/server/workflow-runtime/workflow-runtime.ts, pilot-worker/pilot-worker.ts, packages/operator.
 import type { DatabaseExecutor } from "@darkfactory/db/server";
 import {
   canonicalWorkflowJson as canonicalWorkflowJsonImpl,

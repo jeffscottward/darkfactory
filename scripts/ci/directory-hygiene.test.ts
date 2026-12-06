@@ -16,8 +16,8 @@ const repositoryRoot = fileURLToPath(new URL("../../", import.meta.url));
 
 describe("directory hygiene normalization", () => {
   it("normalizes case, hyphens, underscores, and spaces while keeping leading dots distinct", () => {
-    expect(normalizeDirectorySegment("quant-vps")).toBe("quantvps");
-    expect(normalizeDirectorySegment("Quant_VPS")).toBe("quantvps");
+    expect(normalizeDirectorySegment("app-host")).toBe("apphost");
+    expect(normalizeDirectorySegment("App_Host")).toBe("apphost");
     expect(normalizeDirectorySegment("foo bar")).toBe("foobar");
     expect(normalizeDirectorySegment(".github")).toBe(".github");
     expect(normalizeDirectorySegment("github")).toBe("github");
@@ -30,8 +30,8 @@ describe("near-duplicate sibling directory detection", () => {
   it("detects separator, case, and English plural collisions under the same parent", () => {
     const trackedFiles = [
       "README.md",
-      "infra/quant-vps/main.tf",
-      "infra/quantvps/setup.sh",
+      "infra/app-host/main.tf",
+      "infra/apphost/setup.sh",
       "src/foo-bar/a.ts",
       "src/foo_bar/b.ts",
       "src/FooBar/c.ts",
@@ -52,6 +52,8 @@ describe("near-duplicate sibling directory detection", () => {
       "pkg/statuses/b.ts",
       "pkg/utility/a.ts",
       "pkg/utilities/b.ts",
+      "dots/.doc/a.md",
+      "dots/.docs/b.md",
     ];
 
     const findings: readonly NearDuplicateSiblingGroup[] =
@@ -64,9 +66,14 @@ describe("near-duplicate sibling directory detection", () => {
         siblings: ["test", "tests"],
       },
       {
+        parent: "dots",
+        canonical: ".doc",
+        siblings: [".doc", ".docs"],
+      },
+      {
         parent: "infra",
-        canonical: "quantvps",
-        siblings: ["quant-vps", "quantvps"],
+        canonical: "apphost",
+        siblings: ["app-host", "apphost"],
       },
       {
         parent: "pkg",
@@ -115,6 +122,8 @@ describe("near-duplicate sibling directory detection", () => {
     const trackedFiles = [
       "a/one.ts",
       "as/two.ts",
+      ".a/one.ts",
+      ".as/two.ts",
       ".github/workflows/ci.yml",
       "github/client.ts",
       "apps/web/src/app/(auth)/sign-in/page.tsx",
@@ -149,13 +158,13 @@ describe("near-duplicate sibling directory detection", () => {
 
   it("supports an explicit parent:canonical allowlist for downstream repos", () => {
     const trackedFiles = [
-      "infra/quant-vps/a.tf",
-      "infra/quantvps/b.tf",
+      "infra/app-host/a.tf",
+      "infra/apphost/b.tf",
       "src/doc/a.md",
       "src/docs/b.md",
     ];
     const options: DirectoryHygieneOptions = {
-      allowlist: new Set(["infra:quantvps"]),
+      allowlist: new Set(["infra:apphost"]),
     };
 
     expect(findNearDuplicateSiblingDirectories(trackedFiles, {})).toHaveLength(
@@ -183,15 +192,15 @@ describe("near-duplicate sibling directory detection", () => {
         },
         {
           parent: "infra",
-          canonical: "quantvps",
-          siblings: ["quant-vps", "quantvps"],
+          canonical: "apphost",
+          siblings: ["app-host", "apphost"],
         },
       ])
     ).toBe(
       [
         "Near-duplicate sibling directories detected:",
         "- <repo root>: test, tests (canonical: test)",
-        "- infra: quant-vps, quantvps (canonical: quantvps)",
+        "- infra: app-host, apphost (canonical: apphost)",
       ].join("\n")
     );
   });
