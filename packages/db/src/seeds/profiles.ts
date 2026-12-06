@@ -3,7 +3,7 @@ import type { DatabaseExecutor } from "../server/client.ts";
 import {
   createProfileRepository,
   type UpsertProfileInput,
-} from "../server/repositories.ts";
+} from "../server/profile-repository.ts";
 
 export const DEVELOPMENT_PROFILES: readonly UpsertProfileInput[] =
   Object.freeze([
