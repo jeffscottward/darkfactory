@@ -63,10 +63,10 @@ Nothing depends on an app, capability bricks depend on nothing but tooling, and 
   - `packages/email/` — Email capability port, Resend/local-preview adapters and `./test` fakes
   - `packages/analytics/` — Analytics capability port, PostHog adapter and `./test` fakes
   - `packages/ai/` — Reference AI capability port, Groq adapter and `./test` fakes
-  - `packages/jobs/` — Opt-in durable workflow runtime, repository, outbox worker, OMP sandbox adapter (`packages/jobs/src/server/omp/`) and Wayfinder integration
+  - `packages/jobs/` — Opt-in durable workflow engine bucketed under `packages/jobs/src/server/` (`packages/jobs/src/server/inline/`, `packages/jobs/src/server/omp/`, `packages/jobs/src/server/pilot-worker/`, `packages/jobs/src/server/sandbox/`, `packages/jobs/src/server/shared/`, `packages/jobs/src/server/wayfinder/`, `packages/jobs/src/server/workflow-repository/`, `packages/jobs/src/server/workflow-runtime/`, `packages/jobs/src/server/workflow-worker/`)
   - `packages/operator/` — Opt-in operator oRPC contract, client and workflow service
   - `packages/testkit/` — Isolated local PostgreSQL test database harness
-- `scripts/` — Bun CLIs behind root `package.json` commands (`setup`, `init`, `dev`, `docs`, `doctor`, `graph`, `generate-feature`, `database`, `deployment`, `hooks`, `ci`)
+- `scripts/` — Bun CLIs behind root `package.json` commands (`setup`, `init`, `dev`, `docs`, `doctor`, `graph`, `generate-feature`, `database`, `deployment`, `hooks`, `lib`, and `scripts/ci/` invariants including sibling directory hygiene)
 - `tests/` — Integration (`tests/integration/`), feature-generator (`tests/generator/`), Playwright E2E/a11y (`tests/e2e/`) and shared fixtures (`tests/fixtures/`)
 - `docs/` — Architecture ADRs (`docs/adr/`), guides and generated package graph (`docs/generated/package-graph.md`)
 - `design-system/darkfactory/` — UI design specification (`MASTER.md`)

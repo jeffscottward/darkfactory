@@ -1,5 +1,5 @@
 // What: Workflow evidence and message persistence and cursor-paginated owner queries.
-// Used by: packages/jobs/src/server/workflow-repository.ts.
+// Used by: packages/jobs/src/server/workflow-repository/workflow-repository.ts.
 import { createHash } from "node:crypto";
 import {
   workflowJournal,
@@ -16,7 +16,7 @@ import {
 import { type DatabaseExecutor, withTransaction } from "@darkfactory/db/server";
 import { and as andWhere, desc, eq, lt, or as orWhere } from "drizzle-orm";
 import { workflowEvidence, workflowMessages } from "../../schema/workflow.ts";
-import { required } from "../required.ts";
+import { required } from "../shared/required.ts";
 import {
   canonicalWorkflowJson,
   hashWorkflowEvidenceRequest,

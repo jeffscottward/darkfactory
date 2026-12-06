@@ -1,5 +1,5 @@
 // What: Workflow application service orchestrating run lifecycle transitions and approval decisions.
-// Used by: packages/jobs/src/server/workflow-runtime.ts.
+// Used by: packages/jobs/src/server/workflow-runtime/workflow-runtime.ts.
 import {
   canonicalJsonV1,
   createWorkflowApprovalBindingV1,
@@ -8,28 +8,28 @@ import {
 import {
   parseWorkflowPlanEvidenceV1,
   type WorkflowPlanEvidenceV1,
-} from "../plan-evidence.ts";
-import { required } from "../required.ts";
+} from "../wayfinder/plan-evidence.ts";
+import { required } from "../shared/required.ts";
 import type {
   AddWorkflowMessageInput,
   DecideWorkflowApprovalInput,
-} from "../workflow-repository.ts";
-import type { WorkflowEffectFailure } from "../workflow-worker.ts";
+} from "../workflow-repository/workflow-repository.ts";
+import type { WorkflowEffectFailure } from "../workflow-worker/workflow-worker.ts";
 import type { VerifiedWorkflowProjection } from "./types.ts";
 import {
   createInitialWorkflowSnapshotV1,
   transitionWorkflowV1,
   type WorkflowEventV1,
 } from "../../workflow/index.ts";
-import { isWorkflowError } from "../workflow-error.ts";
+import { isWorkflowError } from "../shared/workflow-error.ts";
 import {
   type PersistedWorkflowEvent,
   WorkflowConcurrencyError,
   type WorkflowRepository,
   WorkflowRunNotFoundError,
   WorkflowRunTerminalError,
-} from "../workflow-repository.ts";
-import type { WorkflowEffectCompletion } from "../workflow-worker.ts";
+} from "../workflow-repository/workflow-repository.ts";
+import type { WorkflowEffectCompletion } from "../workflow-worker/workflow-worker.ts";
 import {
   MAX_WORKFLOW_FINALIZATION_EVIDENCE_BYTES,
   type WorkflowApplication,

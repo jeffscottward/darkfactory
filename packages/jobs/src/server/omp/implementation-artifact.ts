@@ -1,5 +1,5 @@
 // What: Implementation artifact decoding, scoped diff capture, and replay into verifier workspaces.
-// Used by: packages/jobs/src/server/omp.ts, omp/verifier.ts, omp/execute.ts.
+// Used by: packages/jobs/src/server/omp/omp.ts, omp/verifier.ts, omp/execute.ts.
 import { createHash } from "node:crypto";
 import {
   chmod,
@@ -14,7 +14,7 @@ import {
 } from "node:fs/promises";
 import { join, posix } from "node:path";
 import { isWorkflowRelativePathV1 } from "../../workflow/index.ts";
-import { hasOwnerExecuteBit } from "../posix-mode.ts";
+import { hasOwnerExecuteBit } from "../shared/posix-mode.ts";
 import {
   artifactError,
   type DecodedOmpImplementationArtifact,

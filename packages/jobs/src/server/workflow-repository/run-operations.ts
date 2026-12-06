@@ -1,5 +1,5 @@
 // What: Workflow run creation, journal append, approval decisions and owner-scoped listing operations.
-// Used by: packages/jobs/src/server/workflow-repository.ts.
+// Used by: packages/jobs/src/server/workflow-repository/workflow-repository.ts.
 import { createHash } from "node:crypto";
 import {
   WORKFLOW_EVENT_VERSION,
@@ -26,7 +26,7 @@ import {
   workflowRuns,
   workflowSnapshots,
 } from "../../schema/workflow.ts";
-import { required } from "../required.ts";
+import { required } from "../shared/required.ts";
 import {
   canonicalWorkflowJson,
   hashWorkflowJournalEntryV1,

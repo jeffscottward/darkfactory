@@ -153,12 +153,12 @@
     },
     {
       "includes": [
-        "packages/jobs/src/server/model-relay.ts",
-        "packages/jobs/src/server/omp.ts",
-        "packages/jobs/src/server/seccomp.test.ts",
-        "packages/jobs/src/server/wayfinder.ts",
-        "packages/jobs/src/server/wayfinder.test.ts",
-        "packages/jobs/src/server/workflow-recovery-regression.test.ts",
+        "packages/jobs/src/server/sandbox/model-relay.ts",
+        "packages/jobs/src/server/omp/omp.ts",
+        "packages/jobs/src/server/sandbox/seccomp.test.ts",
+        "packages/jobs/src/server/wayfinder/wayfinder.ts",
+        "packages/jobs/src/server/wayfinder/wayfinder.test.ts",
+        "packages/jobs/src/server/workflow-runtime/workflow-recovery-regression.test.ts",
         "packages/email/src/server/preview.test.ts",
         "packages/observability/src/redaction.ts",
         "scripts/**"

@@ -2,7 +2,7 @@
 // Used by: packages/jobs/src/server/omp/verifier.ts and packages/jobs/src/server/omp/execute.ts.
 import { type ChildProcess, spawn } from "node:child_process";
 import type { Writable } from "node:stream";
-import { sendProcessFilter } from "../seccomp.ts";
+import { sendProcessFilter } from "../sandbox/seccomp.ts";
 import {
   modelRelayConfigurationError,
   type OmpExecutionStatus,

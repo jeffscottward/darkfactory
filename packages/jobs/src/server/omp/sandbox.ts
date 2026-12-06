@@ -9,12 +9,15 @@ import {
   BUBBLEWRAP_EXECUTABLE,
   bubblewrapGitArguments,
   bubblewrapOmpArguments,
-} from "../bubblewrap.ts";
+} from "../sandbox/bubblewrap.ts";
 import {
   OMP_MODEL_RELAY_EXTRA_STDIO,
   OMP_MODEL_RELAY_SANDBOX_ARGUMENTS,
-} from "../model-relay.ts";
-import { processFilterArguments, sendProcessFilter } from "../seccomp.ts";
+} from "../sandbox/model-relay.ts";
+import {
+  processFilterArguments,
+  sendProcessFilter,
+} from "../sandbox/seccomp.ts";
 import {
   DEFAULT_APPLE_DEVELOPER_DIRECTORIES,
   GIT_SAFE_CONFIG_ARGUMENTS,

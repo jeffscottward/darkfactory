@@ -1,5 +1,5 @@
 // What: Canonical workflow JSON, journal/request hashing, hardened redaction and event/snapshot validation.
-// Used by: packages/jobs/src/server/workflow-repository.ts and workflow-repository/*.ts.
+// Used by: packages/jobs/src/server/workflow-repository/workflow-repository.ts and workflow-repository/*.ts.
 import type { WorkflowSnapshotContext } from "../../schema/workflow.ts";
 import { boundedInteger } from "./cursors.ts";
 import { createHash } from "node:crypto";

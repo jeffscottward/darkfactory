@@ -10,19 +10,19 @@ import {
   BUBBLEWRAP_PROBE_ARGUMENTS,
   bubblewrapFilteredProbeArguments,
   PROCESS_FILTER_PROBE_OUTPUT,
-} from "../bubblewrap.ts";
+} from "../sandbox/bubblewrap.ts";
 import {
   NSENTER_EXECUTABLE,
   openOmpModelRelay,
   readOmpModelGatewayToken,
   requireOmpModelGateway,
-} from "../model-relay.ts";
+} from "../sandbox/model-relay.ts";
 import {
   hasAnyExecuteBit,
   isGroupOrOtherWritable,
   permissionBits,
-} from "../posix-mode.ts";
-import { processFilterFor, sendProcessFilter } from "../seccomp.ts";
+} from "../shared/posix-mode.ts";
+import { processFilterFor, sendProcessFilter } from "../sandbox/seccomp.ts";
 import {
   DEFAULT_APPLE_DEVELOPER_DIRECTORIES,
   modelRelayConfigurationError,

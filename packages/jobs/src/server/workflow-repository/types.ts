@@ -1,5 +1,5 @@
 // What: Constants, domain error classes and types for the durable workflow repository.
-// Used by: packages/jobs/src/server/workflow-repository.ts and workflow-repository/*.ts.
+// Used by: packages/jobs/src/server/workflow-repository/workflow-repository.ts and workflow-repository/*.ts.
 import type {
   WORKFLOW_EVENT_VERSION,
   WORKFLOW_MACHINE_ID,

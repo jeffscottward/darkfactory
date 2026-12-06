@@ -1,5 +1,5 @@
 // What: Transactional workflow effect finalization (evidence, approval, retained resource registration and append).
-// Used by: packages/jobs/src/server/workflow-repository.ts.
+// Used by: packages/jobs/src/server/workflow-repository/workflow-repository.ts.
 import { createHash } from "node:crypto";
 import {
   WORKFLOW_EVENT_VERSION,

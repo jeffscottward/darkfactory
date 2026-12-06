@@ -1,5 +1,5 @@
 // What: Strict validation and secure capture of bounded Wayfinder tracker artifacts.
-// Used by: packages/jobs/src/server/omp.ts, omp/redaction.ts, omp/execute.ts.
+// Used by: packages/jobs/src/server/omp/omp.ts, omp/redaction.ts, omp/execute.ts.
 import { createHash } from "node:crypto";
 import { lstat, type open, readdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -7,7 +7,7 @@ import { isWorkflowRelativePathV1 } from "../../workflow/index.ts";
 import {
   isGroupOrOtherWritable,
   isGroupOrOtherWritableOrAnyExec,
-} from "../posix-mode.ts";
+} from "../shared/posix-mode.ts";
 import {
   MAX_OMP_WAYFINDER_ISSUE_BYTES,
   MAX_OMP_WAYFINDER_ISSUES,

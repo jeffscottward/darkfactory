@@ -1,5 +1,5 @@
 // What: Child environment filtering, secret redaction and bounded UTF-8 output sanitization for OMP.
-// Used by: packages/jobs/src/server/omp.ts, omp/wayfinder-tracker.ts, omp/verifier.ts, omp/execute.ts.
+// Used by: packages/jobs/src/server/omp/omp.ts, omp/wayfinder-tracker.ts, omp/verifier.ts, omp/execute.ts.
 import {
   MAX_OMP_REDACTIONS,
   type OmpCommand,

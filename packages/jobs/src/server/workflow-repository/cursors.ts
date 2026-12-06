@@ -1,7 +1,7 @@
 // What: Bounded input validation, base64url cursor encoding/decoding and record pagination.
-// Used by: packages/jobs/src/server/workflow-repository.ts and workflow-repository/*.ts.
+// Used by: packages/jobs/src/server/workflow-repository/workflow-repository.ts and workflow-repository/*.ts.
 import { WORKFLOW_STATES, type WorkflowState } from "../../schema/workflow.ts";
-import { isWorkflowError } from "../workflow-error.ts";
+import { isWorkflowError } from "../shared/workflow-error.ts";
 import { WorkflowProjectionIntegrityError } from "./types.ts";
 import {
   HASH_PATTERN,

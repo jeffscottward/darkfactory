@@ -1,6 +1,6 @@
 // What: Verification phase execution: artifact verification, trusted manifest check and Docker verifier run.
 // Used by: packages/jobs/src/server/omp/execute.ts.
-import { required } from "../required.ts";
+import { required } from "../shared/required.ts";
 import {
   INJECTED_VERIFIER_MANIFEST_DIGEST,
   type OmpCliAdapterOptions,

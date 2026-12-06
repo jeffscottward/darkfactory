@@ -1,7 +1,7 @@
 // What: Terminal reconciler disposing retained OMP workspaces for finished or cancelled runs.
-// Used by: packages/jobs/src/server/workflow-runtime.ts.
-import { OmpWorkspaceBusyError } from "../omp.ts";
-import type { WorkflowRetainedResourceClaim } from "../workflow-repository.ts";
+// Used by: packages/jobs/src/server/workflow-runtime/workflow-runtime.ts.
+import { OmpWorkspaceBusyError } from "../omp/omp.ts";
+import type { WorkflowRetainedResourceClaim } from "../workflow-repository/workflow-repository.ts";
 import type {
   WorkflowRetainedResourcePort,
   WorkflowTerminalReconciler,

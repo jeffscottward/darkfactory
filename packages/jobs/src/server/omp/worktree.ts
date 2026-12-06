@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, readdir, realpath, rm, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { isGroupOrOtherAccessible } from "../posix-mode.ts";
+import { isGroupOrOtherAccessible } from "../shared/posix-mode.ts";
 import {
   type DecodedOmpImplementationArtifact,
   MAX_OMP_MANIFEST_ENTRIES,
