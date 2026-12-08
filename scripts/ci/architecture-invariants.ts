@@ -24,7 +24,7 @@ const WORKSPACE_SRC_PACKAGE = /^((?:apps|packages)\/[^/]+)\/src\//u;
 const DEEP_WORKSPACE_IMPORT = /^@darkfactory\/[^/]+\/src(?:\/|$)/u;
 
 // Every TypeScript `strict`-family sub-flag must remain enabled in child tsconfigs.
-export const STRICT_SUBFLAGS = [
+const STRICT_SUBFLAGS = [
   "alwaysStrict",
   "noImplicitAny",
   "noImplicitThis",
