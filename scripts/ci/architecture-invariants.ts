@@ -9,6 +9,7 @@ export type SourceEntry = Readonly<{
 export type PackageExportsEntry = Readonly<{
   path: string;
   exports?: Readonly<Record<string, unknown>>;
+  sideEffects?: unknown;
   existingFiles: ReadonlySet<string>;
 }>;
 
@@ -21,6 +22,19 @@ export type TsconfigEntry = Readonly<{
 const UNSUPPORTED_STUB = /unsupported\.(?:[cm]?[jt]s)$/u;
 const WORKSPACE_SRC_PACKAGE = /^((?:apps|packages)\/[^/]+)\/src\//u;
 const DEEP_WORKSPACE_IMPORT = /^@darkfactory\/[^/]+\/src(?:\/|$)/u;
+
+// Every TypeScript `strict`-family sub-flag must remain enabled in child tsconfigs.
+export const STRICT_SUBFLAGS = [
+  "alwaysStrict",
+  "noImplicitAny",
+  "noImplicitThis",
+  "strictBindCallApply",
+  "strictBuiltinIteratorReturn",
+  "strictFunctionTypes",
+  "strictNullChecks",
+  "strictPropertyInitialization",
+  "useUnknownInCatchVariables",
+] as const;
 
 const scriptKindFor = (filePath: string): ts.ScriptKind => {
   if (filePath.endsWith(".tsx")) return ts.ScriptKind.TSX;
@@ -37,15 +51,40 @@ const parseSource = (filePath: string, source: string): ts.SourceFile =>
     scriptKindFor(filePath)
   );
 
-const collectCallSpecifier = (node: ts.CallExpression): string | undefined => {
-  const first = node.arguments[0];
-  if (first === undefined || !ts.isStringLiteralLike(first)) {
-    return undefined;
+const collectNodeSpecifier = (node: ts.Node): string | undefined => {
+  if (
+    (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+    node.moduleSpecifier !== undefined &&
+    ts.isStringLiteralLike(node.moduleSpecifier)
+  ) {
+    return node.moduleSpecifier.text;
   }
-  const isDynamicImport = node.expression.kind === ts.SyntaxKind.ImportKeyword;
-  const isRequire =
-    ts.isIdentifier(node.expression) && node.expression.text === "require";
-  return isDynamicImport || isRequire ? first.text : undefined;
+  if (
+    ts.isImportTypeNode(node) &&
+    ts.isLiteralTypeNode(node.argument) &&
+    ts.isStringLiteralLike(node.argument.literal)
+  ) {
+    return node.argument.literal.text;
+  }
+  if (
+    ts.isImportEqualsDeclaration(node) &&
+    ts.isExternalModuleReference(node.moduleReference) &&
+    ts.isStringLiteralLike(node.moduleReference.expression)
+  ) {
+    return node.moduleReference.expression.text;
+  }
+  if (ts.isCallExpression(node)) {
+    const first = node.arguments[0];
+    if (first === undefined || !ts.isStringLiteralLike(first)) {
+      return undefined;
+    }
+    const isDynamicImport =
+      node.expression.kind === ts.SyntaxKind.ImportKeyword;
+    const isRequire =
+      ts.isIdentifier(node.expression) && node.expression.text === "require";
+    return isDynamicImport || isRequire ? first.text : undefined;
+  }
+  return undefined;
 };
 
 export const extractModuleSpecifiers = (
@@ -56,23 +95,71 @@ export const extractModuleSpecifiers = (
   const specifiers: string[] = [];
 
   const visit = (node: ts.Node): void => {
-    if (
-      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
-      node.moduleSpecifier !== undefined &&
-      ts.isStringLiteralLike(node.moduleSpecifier)
-    ) {
-      specifiers.push(node.moduleSpecifier.text);
-    } else if (ts.isCallExpression(node)) {
-      const specifier = collectCallSpecifier(node);
-      if (specifier !== undefined) {
-        specifiers.push(specifier);
-      }
+    const specifier = collectNodeSpecifier(node);
+    if (specifier !== undefined) {
+      specifiers.push(specifier);
     }
     ts.forEachChild(node, visit);
   };
 
   visit(file);
   return specifiers;
+};
+
+const hasSideEffectEntry = (sideEffects: unknown, stub: string): boolean => {
+  if (sideEffects === true) return true;
+  if (Array.isArray(sideEffects)) return sideEffects.includes(stub);
+  return false;
+};
+
+const browserPrecedesFallbacks = (
+  target: Readonly<Record<string, unknown>>
+) => {
+  const keys = Object.keys(target);
+  const browserIndex = keys.indexOf("browser");
+  const importIndex = keys.indexOf("import");
+  const defaultIndex = keys.indexOf("default");
+  const afterImport = importIndex !== -1 && browserIndex > importIndex;
+  const afterDefault = defaultIndex !== -1 && browserIndex > defaultIndex;
+  return !(afterImport || afterDefault);
+};
+
+const checkServerExport = (
+  manifest: PackageExportsEntry,
+  packageDir: string,
+  subpath: string,
+  target: unknown
+): readonly string[] => {
+  if (typeof target !== "object" || target === null || Array.isArray(target)) {
+    return [
+      `${manifest.path}: export "${subpath}" must declare a browser unsupported stub`,
+    ];
+  }
+  const record = target as Readonly<Record<string, unknown>>;
+  const browser = record["browser"];
+  if (typeof browser !== "string" || !UNSUPPORTED_STUB.test(browser)) {
+    return [
+      `${manifest.path}: export "${subpath}" must declare a browser unsupported stub`,
+    ];
+  }
+  const violations: string[] = [];
+  if (!browserPrecedesFallbacks(record)) {
+    violations.push(
+      `${manifest.path}: export "${subpath}" must list "browser" before "import" and "default"`
+    );
+  }
+  if (!hasSideEffectEntry(manifest.sideEffects, browser)) {
+    violations.push(
+      `${manifest.path}: export "${subpath}" browser stub "${browser}" must be listed in sideEffects`
+    );
+  }
+  const resolved = posix.normalize(posix.join(packageDir, browser));
+  if (!manifest.existingFiles.has(resolved)) {
+    violations.push(
+      `${manifest.path}: export "${subpath}" browser stub "${resolved}" does not exist`
+    );
+  }
+  return violations;
 };
 
 export const findUnpoisonedServerExports = (
@@ -83,22 +170,9 @@ export const findUnpoisonedServerExports = (
     const packageDir = posix.dirname(manifest.path);
     for (const [subpath, target] of Object.entries(manifest.exports ?? {})) {
       if (subpath !== "./server" && !subpath.startsWith("./server/")) continue;
-      const browser =
-        typeof target === "object" && target !== null && "browser" in target
-          ? (target as Readonly<{ browser?: unknown }>).browser
-          : undefined;
-      if (typeof browser !== "string" || !UNSUPPORTED_STUB.test(browser)) {
-        violations.push(
-          `${manifest.path}: export "${subpath}" must declare a browser unsupported stub`
-        );
-        continue;
-      }
-      const resolved = posix.normalize(posix.join(packageDir, browser));
-      if (!manifest.existingFiles.has(resolved)) {
-        violations.push(
-          `${manifest.path}: export "${subpath}" browser stub "${resolved}" does not exist`
-        );
-      }
+      violations.push(
+        ...checkServerExport(manifest, packageDir, subpath, target)
+      );
     }
   }
   return violations.sort();
@@ -202,14 +276,25 @@ export const findRelaxedStrictTsconfigs = (
   const violations: string[] = [];
   for (const config of tsconfigs) {
     const ext = config.extends;
-    if (typeof ext !== "string" || !ext.endsWith("tsconfig.base.json")) {
-      violations.push(`${config.path}: must extend tsconfig.base.json`);
+    const resolvedExt =
+      typeof ext === "string"
+        ? posix.normalize(posix.join(posix.dirname(config.path), ext))
+        : "";
+    if (resolvedExt !== "tsconfig.base.json") {
+      violations.push(`${config.path}: must extend root tsconfig.base.json`);
     }
     const options = config.compilerOptions ?? {};
     for (const [flag, requiredValue] of Object.entries(baseStrictOptions)) {
       if (flag in options && options[flag] !== requiredValue) {
         violations.push(
           `${config.path}: relaxes compilerOptions.${flag} from ${String(requiredValue)} to ${String(options[flag])}`
+        );
+      }
+    }
+    for (const subflag of STRICT_SUBFLAGS) {
+      if (options[subflag] === false) {
+        violations.push(
+          `${config.path}: disables strict sub-flag compilerOptions.${subflag}`
         );
       }
     }

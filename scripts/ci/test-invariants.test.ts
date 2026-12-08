@@ -93,36 +93,53 @@ const isThinEntry = (source: string): boolean => {
 };
 
 const COVERAGE_IGNORE_DIRECTIVE =
-  /^\s*\*?\s*(?:(?:v8|c8|istanbul)\s+ignore\b|node:coverage\s+(?:disable|ignore)\b)/imu;
+  /(?:(?:v8|c8|istanbul)\s+ignore\b|node:coverage\s+(?:disable|ignore)\b)/iu;
 
+const scriptKindForCoverageScan = (filePath: string): ts.ScriptKind => {
+  if (filePath.endsWith(".tsx")) return ts.ScriptKind.TSX;
+  if (filePath.endsWith(".jsx")) return ts.ScriptKind.JSX;
+  if (/\.[cm]?js$/iu.test(filePath)) return ts.ScriptKind.JS;
+  return ts.ScriptKind.TS;
+};
+
+// Walk the parsed AST (never a raw scanner loop) so template literals and regex
+// literals cannot desync comment extraction.
 const findCoverageIgnoreComments = (
   source: string,
   filePath: string
 ): string[] => {
-  const variant = /\.[jt]sx$/iu.test(filePath)
-    ? ts.LanguageVariant.JSX
-    : ts.LanguageVariant.Standard;
-  const scanner = ts.createScanner(
+  const file = ts.createSourceFile(
+    filePath,
+    source,
     ts.ScriptTarget.Latest,
-    false,
-    variant,
-    source
+    true,
+    scriptKindForCoverageScan(filePath)
   );
+  const seen = new Set<number>();
   const findings: string[] = [];
-  let token = scanner.scan();
-  while (token !== ts.SyntaxKind.EndOfFileToken) {
-    if (
-      token === ts.SyntaxKind.SingleLineCommentTrivia ||
-      token === ts.SyntaxKind.MultiLineCommentTrivia
-    ) {
-      const raw = scanner.getTokenText();
+
+  const inspectRanges = (ranges: readonly ts.CommentRange[] | undefined) => {
+    if (ranges === undefined) return;
+    for (const range of ranges) {
+      if (seen.has(range.pos)) continue;
+      seen.add(range.pos);
+      const raw = source.slice(range.pos, range.end);
       const body = raw.startsWith("//") ? raw.slice(2) : raw.slice(2, -2);
       if (COVERAGE_IGNORE_DIRECTIVE.test(body)) {
         findings.push(raw.trim());
       }
     }
-    token = scanner.scan();
-  }
+  };
+
+  const visit = (node: ts.Node): void => {
+    inspectRanges(ts.getLeadingCommentRanges(source, node.pos));
+    inspectRanges(ts.getTrailingCommentRanges(source, node.end));
+    for (const child of node.getChildren(file)) {
+      visit(child);
+    }
+  };
+
+  visit(file);
   return findings;
 };
 
@@ -418,31 +435,46 @@ describe("coverage measures every authored source file", () => {
     }
     expect(violations).toEqual([]);
 
-    // The scanner itself must catch real directives and ignore string literals or prose.
-    for (const directive of [
-      "/* v8 ignore next */",
-      "/* v8 ignore start */",
-      "/* v8 ignore if -- @preserve */",
-      "// v8 ignore next",
-      "/* c8 ignore next 2 */",
-      "/* istanbul ignore next */",
-      "/* node:coverage disable */",
-      "/*\n * v8 ignore next\n */",
+    // The AST extractor must catch directives even after template/regex literals or inline prose,
+    // while ignoring string literals and template text.
+    for (const sample of [
+      "/* v8 ignore next */\nexport const x = 1;",
+      "/* v8 ignore start */\nexport const x = 1;",
+      "/* v8 ignore if -- @preserve */\nexport const x = 1;",
+      "// v8 ignore next\nexport const x = 1;",
+      "// keep: v8 ignore start\nexport const x = 1;",
+      "/* reason: c8 ignore start */\nexport const x = 1;",
+      "/*** v8 ignore next */\nexport const x = 1;",
+      "/* istanbul ignore next */\nexport const x = 1;",
+      "/* node:coverage disable */\nexport const x = 1;",
+      "/*\n * v8 ignore next\n */\nexport const x = 1;",
+      "export const msg = (n: string) => `hi ${n}!`;\n/* v8 ignore next */\nexport const y = 2;",
+      String.raw`export const url = /https?:\/\//; /* v8 ignore next */`,
     ]) {
-      expect(
-        findCoverageIgnoreComments(`${directive}\nexport const x = 1;`, "a.ts"),
-        directive
-      ).toHaveLength(1);
+      expect(findCoverageIgnoreComments(sample, "a.ts"), sample).toHaveLength(
+        1
+      );
     }
     expect(
       findCoverageIgnoreComments(
-        'const text = "/* v8 ignore next */"; // coverage stays at 100%',
+        [
+          'const text = "/* v8 ignore next */"; // coverage stays at 100%',
+          "const tpl = (x: string) => `${x} // v8 ignore next`;",
+        ].join("\n"),
         "a.ts"
       )
     ).toEqual([]);
   });
 
-  return it("keeps Biome test-gate and console rules enabled", async () => {
+  return it("keeps Biome test-gate and console rules enabled without override bypasses", async () => {
+    type BiomeOverride = Readonly<{
+      includes?: readonly string[];
+      linter?: Readonly<{
+        rules?: Readonly<{
+          suspicious?: Readonly<Record<string, unknown>>;
+        }>;
+      }>;
+    }>;
     const biome = parseJsonc(
       await readFile(join(root, "biome.jsonc"), "utf8")
     ) as Readonly<{
@@ -451,12 +483,29 @@ describe("coverage measures every authored source file", () => {
           suspicious?: Readonly<Record<string, unknown>>;
         }>;
       }>;
+      overrides?: readonly BiomeOverride[];
     }>;
     expect(biome.linter?.rules?.suspicious).toMatchObject({
       noConsole: "error",
       noFocusedTests: "error",
       noSkippedTests: "error",
     });
+
+    const allowedNoConsoleOverrides = new Set([
+      "**/*.test.ts,**/*.test.tsx,tests/**,playwright.config.test.ts",
+      "scripts/hooks/index.ts",
+    ]);
+    for (const override of biome.overrides ?? []) {
+      const suspicious = override.linter?.rules?.suspicious ?? {};
+      expect(suspicious["noFocusedTests"]).toBeUndefined();
+      expect(suspicious["noSkippedTests"]).toBeUndefined();
+      if (suspicious["noConsole"] !== undefined) {
+        expect(
+          allowedNoConsoleOverrides.has((override.includes ?? []).join(",")),
+          `unexpected noConsole override: ${JSON.stringify(override.includes)}`
+        ).toBe(true);
+      }
+    }
   });
 });
 

@@ -50,7 +50,7 @@ const ALL_EVENTS: readonly SetupFlowEvent[] = [
 ];
 
 describe("setupFlowMachine exhaustive and model-based invariants", () => {
-  it("verifies all 60 (state, event) transitions keep success absorbing and honor guards", () => {
+  it("verifies all 60 (state, event) transitions keep success absorbing and enforce NEXT guards", () => {
     let checked = 0;
 
     for (const state of ALL_STATES) {
@@ -78,6 +78,13 @@ describe("setupFlowMachine exhaustive and model-based invariants", () => {
           expect(next.value).toBe("success");
           expect(next.context).toEqual(baseContext);
         }
+        // Explicitly assert guard refusal when prerequisite flag is false.
+        if (event.type === "NEXT" && state === "details") {
+          expect(next.value).toBe("details");
+        }
+        if (event.type === "NEXT" && state === "preferences") {
+          expect(next.value).toBe("preferences");
+        }
         expect(next.context.submissionAttempts).toBeGreaterThanOrEqual(
           baseContext.submissionAttempts
         );
@@ -86,6 +93,37 @@ describe("setupFlowMachine exhaustive and model-based invariants", () => {
         }
       }
     }
+
+    // Explicitly assert NEXT advances once each guard flag is true.
+    const [toPreferences] = transition(
+      setupFlowMachine,
+      setupFlowMachine.resolveState({
+        value: "details",
+        context: {
+          detailsComplete: true,
+          error: null,
+          preferencesComplete: false,
+          submissionAttempts: 0,
+        },
+      }),
+      { type: "NEXT" }
+    );
+    expect(toPreferences.value).toBe("preferences");
+
+    const [toReview] = transition(
+      setupFlowMachine,
+      setupFlowMachine.resolveState({
+        value: "preferences",
+        context: {
+          detailsComplete: true,
+          error: null,
+          preferencesComplete: true,
+          submissionAttempts: 0,
+        },
+      }),
+      { type: "NEXT" }
+    );
+    expect(toReview.value).toBe("review");
 
     expect(checked).toBe(ALL_STATES.length * ALL_EVENTS.length);
   });
@@ -117,10 +155,14 @@ describe("setupFlowMachine exhaustive and model-based invariants", () => {
           prevAttempts
         );
 
-        // Guard invariants: never enter review/submitting/success without prerequisites.
+        // Guard invariants: never enter downstream states without prerequisites.
+        if (next.value === "preferences") {
+          expect(next.context.detailsComplete).toBe(true);
+        }
         if (
           next.value === "review" ||
           next.value === "submitting" ||
+          next.value === "failure" ||
           next.value === "success"
         ) {
           expect(next.context.detailsComplete).toBe(true);
