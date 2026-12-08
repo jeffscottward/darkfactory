@@ -75,6 +75,11 @@
       "suspicious": {
         // Security parsers and redaction must match raw control bytes.
         "noControlCharactersInRegex": "off",
+        // Application code emits structured events via StructuredEventSink, never console.*.
+        "noConsole": "error",
+        // Golden Rule 9: focused or skipped tests must never weaken a gate.
+        "noFocusedTests": "error",
+        "noSkippedTests": "error",
         // Biome's inference misses ref mutation across awaits, `while (true)` loops and
         // nullable RegExp results, so it flags live guards; strict tsc owns type narrowing.
         "noUnnecessaryConditions": "off"
@@ -139,6 +144,8 @@
             "noTemplateCurlyInString": "off",
             // Test idiom: terse fixture capture in arrow callbacks, e.g. `(value) => (seen = value)`.
             "noReturnAssign": "off",
+            // Test idiom: boundary and E2E tests inspect or stub console output.
+            "noConsole": "off",
             // Test idiom: callbacks reuse the fixture name they narrow (response, build, table).
             "noShadow": "off"
           },
@@ -147,6 +154,17 @@
             "noDelete": "off",
             // Test idiom: `import * as` enables vi.spyOn on module namespaces.
             "noNamespaceImport": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["scripts/hooks/index.ts"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            // Git hooks print diagnostic lines directly to stderr.
+            "noConsole": "off"
           }
         }
       }
