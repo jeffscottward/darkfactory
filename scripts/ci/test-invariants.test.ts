@@ -4,6 +4,7 @@ import { availableParallelism, tmpdir } from "node:os";
 import { join, matchesGlob, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { parse as parseJsonc } from "jsonc-parser";
 import ts from "typescript-api";
 import { afterAll, describe, expect, it } from "vitest";
 import { parse } from "yaml";
@@ -89,6 +90,40 @@ const isThinEntry = (source: string): boolean => {
     !logic &&
     ts.isCallExpression(ts.isAwaitExpression(right) ? right.expression : right)
   );
+};
+
+const COVERAGE_IGNORE_DIRECTIVE =
+  /^\s*\*?\s*(?:(?:v8|c8|istanbul)\s+ignore\b|node:coverage\s+(?:disable|ignore)\b)/imu;
+
+const findCoverageIgnoreComments = (
+  source: string,
+  filePath: string
+): string[] => {
+  const variant = /\.[jt]sx$/iu.test(filePath)
+    ? ts.LanguageVariant.JSX
+    : ts.LanguageVariant.Standard;
+  const scanner = ts.createScanner(
+    ts.ScriptTarget.Latest,
+    false,
+    variant,
+    source
+  );
+  const findings: string[] = [];
+  let token = scanner.scan();
+  while (token !== ts.SyntaxKind.EndOfFileToken) {
+    if (
+      token === ts.SyntaxKind.SingleLineCommentTrivia ||
+      token === ts.SyntaxKind.MultiLineCommentTrivia
+    ) {
+      const raw = scanner.getTokenText();
+      const body = raw.startsWith("//") ? raw.slice(2) : raw.slice(2, -2);
+      if (COVERAGE_IGNORE_DIRECTIVE.test(body)) {
+        findings.push(raw.trim());
+      }
+    }
+    token = scanner.scan();
+  }
+  return findings;
 };
 
 const SOURCE_ROOT = /^(?:apps\/[^/]+\/src\/|packages\/[^/]+\/src\/|scripts\/)/u;
@@ -341,7 +376,7 @@ describe("coverage measures every authored source file", () => {
     }
   });
 
-  return it("includes every tracked non-test source file outside the allowlist", async () => {
+  it("includes every tracked non-test source file outside the allowlist", async () => {
     const include = vitestConfig.test?.coverage?.include ?? [];
     const exclude = vitestConfig.test?.coverage?.exclude ?? [];
     const tracked = [...(await trackedFiles)];
@@ -364,6 +399,64 @@ describe("coverage measures every authored source file", () => {
         `stale exclusion ${pattern}`
       ).toBe(true);
     }
+  });
+
+  it("rejects coverage-ignore directives in every measured source file", async () => {
+    const include = vitestConfig.test?.coverage?.include ?? [];
+    const exclude = vitestConfig.test?.coverage?.exclude ?? [];
+    const measured = [...(await trackedFiles)].filter(
+      (file) => matchesAny(file, include) && !matchesAny(file, exclude)
+    );
+    expect(measured.length).toBeGreaterThan(0);
+
+    const violations: string[] = [];
+    for (const file of measured) {
+      const source = await readFile(join(root, file), "utf8");
+      for (const directive of findCoverageIgnoreComments(source, file)) {
+        violations.push(`${file}: ${directive}`);
+      }
+    }
+    expect(violations).toEqual([]);
+
+    // The scanner itself must catch real directives and ignore string literals or prose.
+    for (const directive of [
+      "/* v8 ignore next */",
+      "/* v8 ignore start */",
+      "/* v8 ignore if -- @preserve */",
+      "// v8 ignore next",
+      "/* c8 ignore next 2 */",
+      "/* istanbul ignore next */",
+      "/* node:coverage disable */",
+      "/*\n * v8 ignore next\n */",
+    ]) {
+      expect(
+        findCoverageIgnoreComments(`${directive}\nexport const x = 1;`, "a.ts"),
+        directive
+      ).toHaveLength(1);
+    }
+    expect(
+      findCoverageIgnoreComments(
+        'const text = "/* v8 ignore next */"; // coverage stays at 100%',
+        "a.ts"
+      )
+    ).toEqual([]);
+  });
+
+  return it("keeps Biome test-gate and console rules enabled", async () => {
+    const biome = parseJsonc(
+      await readFile(join(root, "biome.jsonc"), "utf8")
+    ) as Readonly<{
+      linter?: Readonly<{
+        rules?: Readonly<{
+          suspicious?: Readonly<Record<string, unknown>>;
+        }>;
+      }>;
+    }>;
+    expect(biome.linter?.rules?.suspicious).toMatchObject({
+      noConsole: "error",
+      noFocusedTests: "error",
+      noSkippedTests: "error",
+    });
   });
 });
 
