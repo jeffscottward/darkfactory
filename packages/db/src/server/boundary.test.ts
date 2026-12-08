@@ -5,18 +5,24 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const packageDirectory = fileURLToPath(new URL("../..", import.meta.url));
-const resolveServerWith = (conditions: readonly string[]) => {
+const resolveExportWith = (
+  specifier: string,
+  conditions: readonly string[]
+) => {
   return spawnSync(
     process.execPath,
     [
       ...conditions.map((condition) => `--conditions=${condition}`),
       "--input-type=module",
       "--eval",
-      'process.stdout.write(import.meta.resolve("@darkfactory/db/server"))',
+      `process.stdout.write(import.meta.resolve(${JSON.stringify(specifier)}))`,
     ],
     { cwd: packageDirectory, encoding: "utf8" }
   );
 };
+
+const resolveServerWith = (conditions: readonly string[]) =>
+  resolveExportWith("@darkfactory/db/server", conditions);
 
 describe("database package boundaries", () => {
   it("poisons browser-only resolution without importing Node or database vendors", async () => {
@@ -29,6 +35,9 @@ describe("database package boundaries", () => {
       browser: "./src/server/unsupported.ts",
     });
     expect(manifest.exports["./server/migration"]).toEqual({
+      workerd: "./src/server/unsupported.ts",
+      worker: "./src/server/unsupported.ts",
+      browser: "./src/server/unsupported.ts",
       import: "./src/server/migration.ts",
       default: "./src/server/migration.ts",
     });
@@ -66,6 +75,20 @@ describe("database package boundaries", () => {
       stderr: "",
     });
     return expect(worker.stdout).toMatch(/\/src\/server\/index\.ts$/);
+  });
+
+  it("poisons browser and Worker resolution for the Node-only migration export", () => {
+    for (const conditions of [["browser"], ["workerd"], ["worker"]]) {
+      const resolution = resolveExportWith(
+        "@darkfactory/db/server/migration",
+        conditions
+      );
+      expect({ status: resolution.status, stderr: resolution.stderr }).toEqual({
+        status: 0,
+        stderr: "",
+      });
+      expect(resolution.stdout).toMatch(/\/src\/server\/unsupported\.ts$/);
+    }
   });
 
   it("keeps Node-only migration code out of the Worker runtime entry", async () => {
