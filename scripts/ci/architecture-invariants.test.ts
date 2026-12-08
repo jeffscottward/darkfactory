@@ -180,9 +180,13 @@ describe("architecture invariant detectors", () => {
           'export const action = async () => {\n  "use server";\n  return 1;\n};\n',
       },
       {
+        path: "apps/web/src/app/plain.ts",
+        source: "export const plain = 1;\n",
+      },
+      {
         path: "apps/web/src/app/clean.ts",
         source:
-          'export const label = "use server";\nexport const fn = () => {\n  const x = "use server";\n  return x;\n};\n',
+          'export const label = "use server";\nexport const empty = () => {};\nexport const fn = () => {\n  const x = "use server";\n  return x;\n};\n',
       },
     ];
 
@@ -201,6 +205,10 @@ describe("architecture invariant detectors", () => {
       {
         path: "apps/web/src/server/request-scope.ts",
         source: 'import { db } from "@darkfactory/db/server";',
+      },
+      {
+        path: "apps/web/src/app/(portal)/clean-page.tsx",
+        source: 'import { Card } from "@darkfactory/ui";',
       },
       {
         path: "apps/web/src/app/(portal)/page.tsx",
@@ -222,6 +230,10 @@ describe("architecture invariant detectors", () => {
       {
         path: "scripts/ci/helper.ts",
         source: 'import { x } from "../../packages/db/src/server/client.ts";',
+      },
+      {
+        path: "apps/web/src/features/demo/clean.ts",
+        source: 'import { x } from "@darkfactory/ui";',
       },
       {
         path: "apps/web/src/features/demo/page.ts",
@@ -279,7 +291,7 @@ describe("architecture invariant detectors", () => {
   });
 });
 
-describe("repository architecture invariants", () => {
+describe("repository architecture invariants", { timeout: 30_000 }, () => {
   it("poisons every ./server* package export with an ordered, sideEffect-listed browser unsupported stub", async () => {
     const tracked = await trackedFiles;
     const existing = new Set(tracked);

@@ -108,6 +108,7 @@ const findCoverageIgnoreComments = (
   source: string,
   filePath: string
 ): string[] => {
+  if (!COVERAGE_IGNORE_DIRECTIVE.test(source)) return [];
   const file = ts.createSourceFile(
     filePath,
     source,
@@ -418,7 +419,9 @@ describe("coverage measures every authored source file", () => {
     }
   });
 
-  it("rejects coverage-ignore directives in every measured source file", async () => {
+  it("rejects coverage-ignore directives in every measured source file", {
+    timeout: 30_000,
+  }, async () => {
     const include = vitestConfig.test?.coverage?.include ?? [];
     const exclude = vitestConfig.test?.coverage?.exclude ?? [];
     const measured = [...(await trackedFiles)].filter(

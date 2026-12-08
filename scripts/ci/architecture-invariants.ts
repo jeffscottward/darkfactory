@@ -197,6 +197,7 @@ export const findServerActionDirectives = (
 ): readonly string[] => {
   const violations: string[] = [];
   for (const entry of files) {
+    if (!entry.source.includes("use server")) continue;
     const file = parseSource(entry.path, entry.source);
     let found = hasUseServerPrologue(file.statements);
     const visit = (node: ts.Node): void => {
@@ -226,6 +227,7 @@ export const findDisallowedAppDatabaseImports = (
     if (!entry.path.startsWith("apps/")) continue;
     if (allowedPathPatterns.some((pattern) => matchesGlob(entry.path, pattern)))
       continue;
+    if (!entry.source.includes("@darkfactory/db")) continue;
     for (const specifier of extractModuleSpecifiers(entry.path, entry.source)) {
       if (
         specifier === "@darkfactory/db" ||
@@ -248,6 +250,8 @@ export const findCrossPackageDeepImports = (
     const ownerMatch = WORKSPACE_SRC_PACKAGE.exec(entry.path);
     const ownerRoot = ownerMatch?.[1];
     if (ownerRoot === undefined) continue;
+    if (!(entry.source.includes("/src") || entry.source.includes("..")))
+      continue;
     const fileDir = posix.dirname(entry.path);
 
     for (const specifier of extractModuleSpecifiers(entry.path, entry.source)) {
