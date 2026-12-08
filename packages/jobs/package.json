@@ -69,6 +69,9 @@
       "default": "./src/server/wayfinder/plan-evidence.ts"
     },
     "./server/workflow-error": {
+      "workerd": "./src/server/shared/workflow-error.ts",
+      "worker": "./src/server/shared/workflow-error.ts",
+      "browser": "./src/server/unsupported.ts",
       "import": "./src/server/shared/workflow-error.ts",
       "default": "./src/server/shared/workflow-error.ts"
     },
