@@ -104,7 +104,7 @@
   "dependencies": {
     "@darkfactory/db": "workspace:*",
     "@darkfactory/observability": "workspace:*",
-    "@noble/hashes": "2.4.0",
+    "@noble/hashes": "2.5.0",
     "drizzle-orm": "catalog:",
     "xstate": "catalog:"
   },
